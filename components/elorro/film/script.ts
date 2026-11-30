@@ -10,15 +10,16 @@ export { LINES, TAKES, voiceFile, type VoiceId } from "@/components/elorro/film/
  * in), her hook, then the visitor picks their kind of business and ONE
  * walkthrough plays where every line and picture is about it: getting found,
  * reviews, the website, booking, calls, behind the scenes and a tool of their
- * own, photo and video. After each, the film stops on a question ("Is this
- * something your business needs?", SERVICES) until they answer it. Then
- * their plan, what they said yes to first, and the close; and if they said
- * yes to anything, a note to send, already written. The film never shows one
- * industry's example in another's walkthrough.
+ * own, social media. After each, the film stops on a question ("Is this
+ * something your business needs?", SERVICES) until they answer it. Then a
+ * look back over the seven, to see any again (film.tsx), their plan, what
+ * they said yes to first, and the close; and if they said yes to anything, a
+ * note to send, already written. The film never shows one industry's example
+ * in another's walkthrough.
  *
  * Each scene runs at least `duration` seconds and holds Elora's lines. Her
  * words are Ashan's approved script (LINES), one file per line, recorded in
- * eight takes and cut by video/scripts/voice-v2.mjs into
+ * nine takes and cut by video/scripts/voice-v2.mjs into
  * public/m/film/voice/v2/<line>.m4a; it writes where each caption-sized
  * chunk of each line starts and ends in its file (voice-v2.ts). Lines are
  * laid out from those times: a scene's first starts `lead` in, each next one
@@ -115,7 +116,7 @@ export const SERVICE: Record<Service, { title: string; plan: number[] }> = {
   booking: { title: "Booking", plan: [3] },
   calls: { title: "Calls", plan: [4] },
   tools: { title: "Behind the scenes, and a tool of their own", plan: [5, 6] },
-  photo: { title: "Photo & video", plan: [7] },
+  photo: { title: "Social media", plan: [7] },
 };
 /** What they said to each question, this visit (film.tsx keeps it, in memory only). */
 export type Answers = Partial<Record<Service, boolean>>;
@@ -134,7 +135,7 @@ const WANT: Record<Service, (ind: Industry) => string> = {
   booking: (ind) => ({ winery: "online booking for tastings", dental: "online booking for consults", contractor: "online booking for site visits", general: "online booking" })[ind],
   calls: () => "having every call answered",
   tools: () => "tools that take the busywork off our plate",
-  photo: () => "photo & video",
+  photo: () => "social media",
 };
 export function noteFor(ind: Industry, yes: Service[]) {
   const wants = yes.map((s) => WANT[s](ind));
@@ -339,26 +340,28 @@ const walk = (ind: Industry): Plan[] => [
   ind === "dental"
     ? { id: "tools-dental", kind: "tools", ind, label: "Clinical Scribe · Recreated screens · Demo data", duration: 17, say: ["dental-tools"], lead: 0.5, ask: ["ask-office", "tools"] }
     : { id: `tools-${ind}`, kind: "tools", ind, label: "Demo · A tool for your week", duration: 8, say: [`${ind}-tools`], lead: 0.45, hold: [1, TOOL_HOLD], ask: ["ask-office", "tools"] },
-  // 7 Photo & video: for every business, the real reel (the drone shot for Pearls, into Pearls' Instagram).
+  // 7 Social media (photo and video before round 12; still "photo" in the code): for every business, the real reel (the
+  // drone shot for Pearls, into Pearls' Instagram), credited in the scene.
   {
     id: `photo-${ind}`,
     kind: "photo",
     ind,
-    label: "Client work · Pearls Farm Labor",
+    label: "Client work · Social media",
     duration: 12.3,
     say: [`${ind}-photo`],
     lead: 0.5,
     tail: 0.8,
-    ask: ["ask-photo", "photo"],
+    ask: ["ask-social", "photo"],
   },
 ];
 
 const PLANS: Plan[] = [
-  // Through the door (film.tsx): the warm room beyond it, and her hook, from once the camera's through; with the picker to follow, her fourth line too.
-  { id: "opener", kind: "opener", label: "", duration: 8, say: ["hook-1", "hook-2", "hook-3", "hook-4"], lead: OPENER_LEAD, gap: 0.45, tail: 0.3 },
-  // The picker: its backdrop, as the film stops for it (film.tsx, HOLD).
-  { id: "pick", kind: "pick", label: "", duration: 2 },
-  // The same, for a business already known (/film?for=…): her hook, and on into its walkthrough.
+  // Through the door (film.tsx): the warm room beyond it, and her hook, from once the camera's through.
+  { id: "opener", kind: "opener", label: "", duration: 8, say: ["hook-1", "hook-2", "hook-3"], lead: OPENER_LEAD, gap: 0.45, tail: 0.3 },
+  // The picker: its backdrop, and her fourth line as it comes up (film.tsx, PICK_AT), the same question as its heading, so
+  // on screen there and not as a caption; the film stops for it once she's asked (HOLD).
+  { id: "pick", kind: "pick", label: "", duration: 2, say: ["hook-4"], heading: true, lead: 0.5, tail: 0.6 },
+  // The same, for a business already known (/film?for=…): her hook (the same three lines), and on into its walkthrough.
   { id: "opener-direct", kind: "opener", label: "", duration: 8, say: ["hook-1", "hook-2", "hook-3"], lead: OPENER_LEAD, gap: 0.45, tail: 0.3 },
   ...INDUSTRIES.flatMap(walk),
   // Their plan (titled and itemised for their business), then the close.

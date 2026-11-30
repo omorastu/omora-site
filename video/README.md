@@ -185,18 +185,19 @@ frame holds through 12 seconds.
 ## Elora's voice (/film)
 
 Since round 9 the film is told for the visitor's business, and Elora speaks
-Ashan's approved script from eight takes: ElevenLabs, voice "Sia - Natural
+Ashan's approved script from nine takes: ElevenLabs, voice "Sia - Natural
 Conversational Creator", model Eleven v4, stability 50, similarity 75, each
 line its own paragraph. They're the source, kept in `voice/v2/` (Vercel
 ignores `video/`):
 
 | Take | Its lines, in order |
 | --- | --- |
-| `take-shared.mp3` | hook-1, hook-2, hook-3, hook-4, found-top, site-shared, office, closer (no longer used: found, so the cuts either side of it are right, and skipped), plan, close |
+| `take-shared.mp3` | the first hook (hook-1-old to hook-4-old, no longer used since round 12: found and skipped), found-top, site-shared, office, closer (no longer used: found, so the cuts either side of it are right, and skipped), plan, close |
 | `take-winery.mp3`, `take-dental.mp3`, `take-contractor.mp3`, `take-general.mp3` | that business's found, site, booking, calls, tools, photo (in `take-dental.mp3`, its old photo line, `dental-photo-old`, no longer used: found and skipped) |
 | `take-extra.mp3` | ask-1 ("Real quick, is this something your business needs?"), ask-2 ("And this one?", no longer used since round 11.3: found and skipped; its old file is left in place), then round 10's send line (`send-old`, no longer used: found and skipped) |
 | `take-r11.mp3` | reviews-shared, winery-reviews, dental-reviews, contractor-reviews, general-reviews, dental-photo (the new one), send (the new one) |
-| `take-asks.mp3` | each chapter's own question: ask-reviews, ask-site, ask-booking, ask-calls, ask-office, ask-photo |
+| `take-asks.mp3` | each chapter's own question: ask-reviews, ask-site, ask-booking, ask-calls, ask-office, ask-photo (no longer used since round 12: found and skipped; its old file is left in place) |
+| `take-opener.mp3` | round 12's hook, all about the owner: hook-1 ("Hi, I'm Elora."), hook-2, hook-3 (two captions), hook-4 ("What kind of business do you run?", only on the way to the picker), then ask-social ("And last one, your social media?", the last chapter's question) |
 
 The words of every line, and the chunks its captions show, are in
 `components/elorro/film/lines.ts`; the takes' lists above are its `TAKES`.

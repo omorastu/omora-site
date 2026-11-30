@@ -6,10 +6,10 @@
  * missing here is captioned only, on estimated timing.
  */
 export const V2: Record<string, { file: number; chunks: [start: number, end: number][] }> = {
-  "hook-1": { file: 3.553, chunks: [[0.09, 3.276]] },
-  "hook-2": { file: 5.155, chunks: [[0.276, 4.825]] },
-  "hook-3": { file: 5.341, chunks: [[0.309, 5.036]] },
-  "hook-4": { file: 2.252, chunks: [[0.299, 1.945]] },
+  "hook-1": { file: 1.625, chunks: [[0.08, 1.336]] },
+  "hook-2": { file: 3.994, chunks: [[0.268, 3.761]] },
+  "hook-3": { file: 5.178, chunks: [[0.224, 3.448], [3.921, 4.905]] },
+  "hook-4": { file: 2.043, chunks: [[0.266, 1.8]] },
   "winery-found": { file: 6.2, chunks: [[0.04, 2.63], [2.63, 5.926]] },
   "dental-found": { file: 7.012, chunks: [[0.05, 2.888], [3.136, 6.803]] },
   "contractor-found": { file: 5.642, chunks: [[0.07, 1.968], [2.14, 5.367]] },
@@ -48,7 +48,7 @@ export const V2: Record<string, { file: number; chunks: [start: number, end: num
   "ask-booking": { file: 2.02, chunks: [[0.23, 1.772]] },
   "ask-calls": { file: 1.881, chunks: [[0.237, 1.645]] },
   "ask-office": { file: 2.043, chunks: [[0.225, 1.79]] },
-  "ask-photo": { file: 2.81, chunks: [[0.232, 2.541]] },
+  "ask-social": { file: 2.856, chunks: [[0.233, 2.633]] },
   "plan": { file: 7.105, chunks: [[0.229, 3.251], [3.68, 6.842]] },
   "close": { file: 6.594, chunks: [[0.257, 2.254], [2.351, 4.192], [4.593, 6.415]] },
   "send": { file: 11.819, chunks: [[0.304, 3.121], [3.373, 6.376], [6.376, 8.237], [8.76, 11.68]] },

@@ -35,15 +35,18 @@ import "@/components/elorro/film/film.css";
  * The way in (way.tsx): /film opens on the home page's own intro, its line
  * drifting off as gold mist, then a door, and the welcome forming out of
  * gold dust over it. The tap that opens it (sound and the videos need one)
- * takes the camera through, into the film: her hook, then the picker asks
- * what kind of business they run (or the business is known already:
- * /film?for=…, straight on after her third line). Then one walkthrough,
- * every line and picture about their kind of business; after each of its
- * seven chapters the film stops on a question, "Is this something your
- * business needs?", Yes or No, until it's answered. Then their plan, what
- * they said yes to first, and the close; and if they said yes to anything, a
- * note to send us, already written, inside the film, which she talks them
- * through. The X and
+ * takes the camera through, into the film: her hook, then the picker comes
+ * up as she asks what kind of business they run (or the business is known
+ * already: /film?for=…, straight on after her third line). Then one
+ * walkthrough, every line and picture about their kind of business; after
+ * each of its seven chapters the film stops on a question, "Is this something
+ * your business needs?", Yes or No, until it's answered. A list of the
+ * chapters, on the right (on a wide enough screen; a button for it
+ * otherwise), shows where they are and jumps to any. After the last, a look
+ * back over all seven, each with their answer, to see any again; then their
+ * plan, what they said yes to first, and the close; and if they said yes to
+ * anything, a note to send us, already written, inside the film, which she
+ * talks them through. The X and
  * Escape close the film, back to the door; booking leads to the page's
  * contact form. What they answer is kept for the visit, in memory only.
  *
@@ -82,7 +85,8 @@ import "@/components/elorro/film/film.css";
  *
  * For reviewing, silent, with no way in: /film?at=30 opens the film stopped
  * 30 seconds into the timeline, and /film?at=30&run plays it on from there;
- * /film?at=choice opens on the picker; /film?for=dental&at=booking stops one
+ * /film?at=choice opens on the picker; /film?for=winery&yes=found,site&at=recap
+ * on the look back after the last chapter (no &yes: nothing answered); /film?for=dental&at=booking stops one
  * second into that business's booking scene (&in=3: three seconds in;
  * &run: plays on; &ask: on its question); /film?for=winery&at=plan stops on
  * the winery's plan, and &run plays the plan and the close (&yes=found,photo:
@@ -116,8 +120,14 @@ const EFFECTS = parts.flatMap(({ scene, start }, i) =>
 );
 /** Her glow follows what she says, not how long its caption stays up (and not a line she has no voice for yet). */
 const SPOKEN = CAPTIONS.filter((c) => !c.silent).map((c) => ({ from: c.from, to: c.said }));
-/** Where the film stops for the picker: once the hook has gone and its backdrop is in. */
-const HOLD = SEG.pick.start + 0.6;
+/**
+ * The picker: it comes up as she starts asking what kind of business they
+ * run (PICK_AT), its heading the same question; the film stops for it once
+ * she has asked (HOLD).
+ */
+const PICK = partOf("pick");
+const PICK_AT = +(PICK.start + (PICK.scene.lines[0]?.at ?? 0.5) - 0.1).toFixed(3);
+const HOLD = +(PICK.start + (PICK.scene.lines[PICK.scene.lines.length - 1]?.end ?? 0.35) + 0.25).toFixed(3);
 /**
  * The questions, in seconds into the film: each comes up as she starts
  * asking it (`show`), and the film stops once she has (`hold`), over the
@@ -145,6 +155,55 @@ const SEND_HOLD = SEND.start + (SEND.scene.lines[SEND.scene.lines.length - 1]?.e
 const isIndustry = (id: SegmentId): id is Industry => (INDUSTRIES as readonly string[]).includes(id);
 /** The part of the film at `t`: each reaches half way into the quiet either side of it (none, where one plays into the next). */
 const segOf = (t: number) => segments.find((s, i) => !segments[i + 1] || t < (s.end + segments[i + 1].start) / 2) ?? segments[segments.length - 1];
+/**
+ * The seven chapters, as the list on the right and the look back name them
+ * (the question cards keep their own labels, ASK_LABEL), and each one's
+ * first scene (behind the scenes and a tool of their own are one chapter).
+ */
+const CHAPTER: Record<Service, string> = {
+  found: "Getting found",
+  reviews: "Reviews",
+  site: "Website",
+  booking: "Booking",
+  calls: "Calls",
+  tools: "Behind the scenes",
+  photo: "Social media",
+};
+const FIRST_SCENE: Record<Service, string> = { found: "found", reviews: "reviews", site: "site", booking: "booking", calls: "calls", tools: "office", photo: "photo" };
+const chapterStart = (ind: Industry, s: Service) => partOf(`${FIRST_SCENE[s]}-${ind}`).start;
+/** The chapter playing at `t` in the part `seg` (from a moment before its first scene: a jump starts there), or none. */
+const chapterAt = (t: number, seg: SegmentId): Service | null =>
+  isIndustry(seg) ? (SERVICES.filter((s) => chapterStart(seg, s) <= t + LEAD + 0.01).pop() ?? SERVICES[0]) : null;
+/** Where the film stops for the look back, once a walkthrough's last chapter is done: its last scene all gone (film.css, film-out: 0.6 s past its end). */
+const recapAt = (ind: Industry) => +(SEG[ind].end + 0.8).toFixed(3);
+/** A chapter in the list: playing, watched (its question answered), ahead, or jumped over (not watched). */
+type ChapterState = "playing" | "watched" | "ahead" | "skipped";
+const CHAPTER_SAYS: Record<ChapterState, string> = { playing: "playing", watched: "watched", ahead: "ahead", skipped: "not watched" };
+/** A phone: no chapter list yet. */
+const PHONE = "(max-width: 767px), (max-height: 560px) and (min-aspect-ratio: 1/1)";
+/**
+ * The chapter list beside the set ("side") where there's room for it clear of
+ * the scenes (the set as wide as the screen's short side, at most 1.06 times
+ * that in the camera's push, and 1% off centre), or else behind a button in
+ * the top bar ("menu"); a phone gets neither ("none").
+ */
+const CHAPTERS_ROOM = 190;
+function chapterRoom(): "side" | "menu" | "none" {
+  if (window.matchMedia(PHONE).matches) return "none";
+  const w = window.innerWidth;
+  const set = Math.min(1.18 * w, window.innerHeight) * 1.08;
+  return (w - set) / 2 >= CHAPTERS_ROOM ? "side" : "menu";
+}
+function useChapterRoom() {
+  return useSyncExternalStore(
+    (change) => {
+      window.addEventListener("resize", change);
+      return () => window.removeEventListener("resize", change);
+    },
+    chapterRoom,
+    () => "none" as const
+  );
+}
 const CLOSE = partOf("close");
 /** The buttons on the close come up as she says to book a call, her last line there. */
 const BOOK_AT = CLOSE.start + (CLOSE.scene.lines[CLOSE.scene.lines.length - 1]?.at ?? 0);
@@ -268,12 +327,12 @@ const sec = (t: number) => `${t.toFixed(3)}s`;
 const scenesAt = (t: number) => parts.flatMap((p, i) => (t >= p.start - WINDOW && t <= p.start + p.duration + WINDOW ? [i] : []));
 const same = (a: number[], b: number[]) => a.length === b.length && a.every((x, i) => x === b[i]);
 
-/** Over the film, stopped: the picker, or neither. */
-type Screen = "pick" | null;
+/** Over the film: the picker, the look back after the last chapter, or neither. */
+type Screen = "pick" | "recap" | null;
 const screenAt = (t: number): Screen => (segOf(t).id === "pick" ? "pick" : null);
 /** The note to send: being written, or sent. */
 type Note = "form" | "sent" | null;
-type Showing = { at: number; run: boolean; review: boolean; ind?: Industry; answers?: Answers; note?: boolean; memory?: Visit };
+type Showing = { at: number; run: boolean; review: boolean; ind?: Industry; answers?: Answers; note?: boolean; recap?: boolean; memory?: Visit };
 type FilmEffects = ReturnType<typeof makeEffects>;
 type Clips = Partial<Record<string, HTMLVideoElement>>;
 /** What's kept for the visit, in memory only (nothing in the browser's storage): their business, their answers, the note as they left it. */
@@ -288,7 +347,7 @@ const ASK_LABEL: Record<Service, string> = {
   booking: "Booking",
   calls: "Calls",
   tools: "Behind the scenes",
-  photo: "Photo & video",
+  photo: "Social media",
 };
 
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -333,7 +392,12 @@ declare global {
       starts: Record<string, number>;
       segments: { id: string; start: number; end: number }[];
       hold: number;
+      /** When the picker comes up, as she asks. */
+      pickAt: number;
       asks: Asked[];
+      /** Each business's chapters' starts, and where its look back stops. */
+      chapters: Record<string, Record<string, number>>;
+      recap: Record<string, number>;
       closeEnd: number;
       sendHold: number;
       voice: typeof VOICE;
@@ -353,11 +417,12 @@ declare global {
 }
 
 const asIndustry = (v: string | null): Industry | undefined => (v && (INDUSTRIES as readonly string[]).includes(v) ? (v as Industry) : undefined);
-/** A review link's answers (&yes=found,photo, or &yes=none): yes to those, no to the rest. */
-const asAnswers = (v: string | null): Answers | undefined => {
+/** A review link's answers (&yes=found,photo, or &yes=none): yes to those, no to the rest; and &skip=site,booking: those not answered (not watched). */
+const asAnswers = (v: string | null, skip: string | null = null): Answers | undefined => {
   if (v === null) return undefined;
   const yes = new Set(v.split(","));
-  return Object.fromEntries(SERVICES.map((s) => [s, yes.has(s)]));
+  const skipped = new Set((skip ?? "").split(","));
+  return Object.fromEntries(SERVICES.filter((s) => !skipped.has(s)).map((s) => [s, yes.has(s)]));
 };
 
 /**
@@ -368,10 +433,11 @@ export function opening(q: URLSearchParams): (Showing & { door: boolean }) | nul
   const at = q.get("at");
   const ind = asIndustry(q.get("for"));
   const run = q.has("run");
-  const answers = asAnswers(q.get("yes"));
+  const answers = asAnswers(q.get("yes"), q.get("skip"));
   // The way in: through the door, her hook, then the picker; or, for a business already known, its walkthrough.
   if (at === null) return { at: ind ? SEG.direct.start : 0, run: true, review: false, ind, door: true };
   if (at === "choice" || at === "pick") return { at: HOLD, run: false, review: true, door: false };
+  if (at === "recap") return { at: recapAt(ind ?? "general"), run: false, review: true, ind: ind ?? "general", answers, recap: true, door: false };
   if (at === "plan") return { at: run ? PLAN_AT : SEG.finale.start + Number(q.get("in") ?? 1.2), run, review: true, ind, answers, door: false };
   // (&in=3: three seconds into her lines over it, a caption up.)
   if (at === "note") return { at: q.has("in") ? SEND.start + Number(q.get("in")) : SEND_HOLD, run: false, review: true, ind, answers: answers ?? { found: true }, note: true, door: false };
@@ -392,7 +458,10 @@ if (typeof window !== "undefined")
     starts: Object.fromEntries(parts.map((p) => [p.scene.id, p.start])),
     segments: segments.map(({ id, start, end }) => ({ id, start, end })),
     hold: HOLD,
+    pickAt: PICK_AT,
     asks: ASKS,
+    chapters: Object.fromEntries(INDUSTRIES.map((i) => [i, Object.fromEntries(SERVICES.map((s) => [s, chapterStart(i, s)]))])),
+    recap: Object.fromEntries(INDUSTRIES.map((i) => [i, recapAt(i)])),
     closeEnd: CLOSE_END,
     sendHold: SEND_HOLD,
     voice: VOICE,
@@ -574,6 +643,7 @@ function Film({
   ind: given,
   answers: reviewed,
   note: noting,
+  recap: recapOpen,
   memory,
   onRemember,
   audio,
@@ -596,7 +666,7 @@ function Film({
   const shut = useRef<HTMLButtonElement>(null);
   const book = useRef<HTMLElement>(null);
   const yes = useRef<HTMLButtonElement>(null);
-  const clock = useRef<{ align(): void; go(t: number, run: boolean): void } | null>(null);
+  const clock = useRef<{ align(): void; go(t: number, run: boolean, cut?: number): void } | null>(null);
   /** Leaving: her voice, stopped, stays stopped. */
   const gone = useRef(closing);
   useLayoutEffect(() => {
@@ -636,12 +706,26 @@ function Film({
     if (!review && !closing) effectsPlayer.current?.audible(!muted && effectsOn);
   }, [effectsPlayer, muted, effectsOn, review, closing]);
   const [ended, setEnded] = useState(false);
-  /** Over the film: the picker, or neither (playing). */
-  const [screen, setScreen] = useState<Screen>(() => screenAt(at));
+  /** Over the film: the picker, the look back, or neither (playing). */
+  const [screen, setScreen] = useState<Screen>(() => (recapOpen ? "recap" : screenAt(at)));
+  /** The chapter playing, for the list on the right. */
+  const [chapter, setChapter] = useState<Service | null>(() => chapterAt(at, segOf(at).id));
+  /**
+   * Jumped to a chapter: where it starts. The scene before it (still going
+   * out, on the timeline) isn't drawn, so the chapter comes in out of the dark
+   * as a part does.
+   */
+  const [cutAt, setCutAt] = useState<number | null>(null);
+  /** A chapter picked on the look back: once its question's answered, back to the look back. */
+  const recapReturn = useRef(false);
+  const room = useChapterRoom();
+  const [chaptersOpen, setChaptersOpen] = useState(false);
+  const recapNext = useRef<HTMLButtonElement>(null);
   /** The part of the film playing. */
   const [part, setPart] = useState<SegmentId>(() => segOf(at).id);
   const toScreen = useCallback((s: Screen) => {
     setPlaybackMenu(false);
+    setChaptersOpen(false);
     setScreen(s);
   }, []);
   const [near, setNear] = useState(() => scenesAt(at));
@@ -1102,6 +1186,19 @@ function Film({
       if (seg === "send") return SEND_HOLD;
       return Infinity;
     };
+    /** The picker, up as she starts asking what kind of business they run (PICK_AT), while the hook plays on to it. */
+    let pickTimer = 0;
+    const keepPick = (t: number) => {
+      clearTimeout(pickTimer);
+      if (seg !== "intro" || paused) return;
+      if (t >= PICK_AT) toScreen("pick");
+      else pickTimer = window.setTimeout(() => keepPick(now()), Math.max(20, (PICK_AT - t) * 1000 + 20));
+    };
+    /** The chapter playing, for the list. */
+    const keepChapter = (t: number) => {
+      const c = chapterAt(t, seg);
+      setChapter((had) => (had === c ? had : c));
+    };
     /** The question up, as the clock reaches it (and down once it's been left). */
     let askTimer = 0;
     const keepAsk = (t: number) => {
@@ -1117,6 +1214,7 @@ function Film({
       clearTimeout(stall);
       clearTimeout(endTimer);
       clearTimeout(askTimer);
+      clearTimeout(pickTimer);
       cancelAnimationFrame(watch);
       due = -1;
       waiting = false;
@@ -1124,13 +1222,19 @@ function Film({
       off = false;
       on = false;
     };
-    /** To `t` on the timeline, playing or stopped there: the pictures, then her voice, ready where she'll pick up. */
-    const go = (t: number, play: boolean) => {
+    /**
+     * To `t` on the timeline, playing or stopped there: the pictures, then her
+     * voice, ready where she'll pick up. `cut`: a chapter jumped to starts there
+     * (nothing before it drawn).
+     */
+    const go = (t: number, play: boolean, cut?: number) => {
       // (Moved on any other way while waiting for a video (a question answered, another business): the wait's over.)
       release(true);
       quiet();
       seg = segOf(t).id;
       setPart(seg);
+      setCutAt(cut ?? null);
+      keepChapter(t);
       paused = !play;
       from = t;
       effectFrom = t;
@@ -1144,6 +1248,7 @@ function Film({
       else pauseAt(t);
       setNear(scenesAt(t));
       keepAsk(t);
+      keepPick(t);
       if (play) {
         keepVoice();
         armEnd();
@@ -1157,9 +1262,14 @@ function Film({
       } else if (seg === "direct") go(SEG[chosen.current ?? "general"].start - LEAD, true);
       else if (isIndustry(seg)) {
         const ask = nextAsk();
-        // Stopped on the question, once she's asked it; after the last, on to their plan.
+        // Stopped on the question, once she's asked it; after the last, the look back over them all, before their plan.
         if (ask) go(ask.hold, false);
-        else go(PLAN_AT, true);
+        else {
+          const ind = seg;
+          recapReturn.current = false;
+          go(recapAt(ind), false);
+          toScreen("recap");
+        }
       } else if (seg === "finale") {
         if (SERVICES.some((x) => said.current[x] === true)) {
           setBacked(false);
@@ -1217,6 +1327,7 @@ function Film({
       if (paused) return;
       const id = segOf(t).id;
       setPart((had) => (had === id ? had : id));
+      keepChapter(t);
       const up = askAt(t, seg);
       setAsking((had) => (had?.hold === up?.hold ? had : up));
       if (HAS_VOICE && t - warmAt > 4) {
@@ -1243,6 +1354,7 @@ function Film({
     a?.addEventListener("playing", onPlaying);
     const timer = window.setInterval(tick, 200);
     keepAsk(at0);
+    keepPick(at0);
     if (!paused) {
       keepVoice();
       armEnd();
@@ -1259,6 +1371,7 @@ function Film({
           pauseAt(t);
           setNear(scenesAt(t));
           keepAsk(t);
+          keepChapter(t);
         },
         total,
         starts: Object.fromEntries(parts.map((p) => [p.scene.id, p.start])),
@@ -1280,7 +1393,7 @@ function Film({
   // Scenes just put in the page, or laid out anew for a turned screen: onto the clock before they're seen.
   useLayoutEffect(() => {
     clock.current?.align();
-  }, [near, tall, ind]);
+  }, [near, tall, ind, cutAt]);
 
   useEffect(() => {
     if (ended) book.current?.focus({ preventScroll: true });
@@ -1314,13 +1427,59 @@ function Film({
     };
   }, [screen, review]);
 
+  // The look back: the focus on the way on, inside the group that says what it is.
+  useEffect(() => {
+    if (screen === "recap" && !review) recapNext.current?.focus({ preventScroll: true });
+  }, [screen, review]);
+
   // A question up: the focus on Yes, so a keyboard or a screen reader is there to answer it.
   useEffect(() => {
     if (asking && !review) yes.current?.focus({ preventScroll: true });
   }, [asking, review]);
 
+  // A question up where her corner is (a phone: the card's as wide as the screen): she lifts to just above it, so her
+  // badge is never over Yes or No, and comes back down once it's answered (film.css, --elora-lift).
+  const askCard = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const film = root.current;
+    const card = askCard.current;
+    if (!film) return;
+    if (!card) {
+      film.style.removeProperty("--elora-lift");
+      return;
+    }
+    const place = () => {
+      // Her corner, as film.css puts her there: --ex across, --ec wide, --eb up from the foot of the small viewport (svh).
+      const css = getComputedStyle(film);
+      const ex = parseFloat(css.getPropertyValue("--ex")) || 0;
+      const ec = parseFloat(css.getPropertyValue("--ec")) || 0;
+      const eb = parseFloat(css.getPropertyValue("--eb")) || 0;
+      const probe = document.createElement("div");
+      probe.style.cssText = "position:absolute;top:0;width:0;height:100svh;visibility:hidden";
+      film.appendChild(probe);
+      const foot = probe.offsetHeight - eb;
+      probe.remove();
+      // The card: across, where it's drawn (centred by a transform: its coming-in animation moves it only up); down, as
+      // laid out (not where that animation has it).
+      const box = card.getBoundingClientRect();
+      const left = box.left - film.getBoundingClientRect().left;
+      const over = ex < left + box.width && ex + ec > left && foot > card.offsetTop - 12;
+      film.style.setProperty("--elora-lift", `${over ? Math.round(card.offsetTop - 12 - foot) : 0}px`);
+    };
+    place();
+    const watch = new ResizeObserver(place);
+    watch.observe(card);
+    window.addEventListener("resize", place);
+    return () => {
+      watch.disconnect();
+      window.removeEventListener("resize", place);
+    };
+  }, [asking, note]);
+
   const startAt = (position: number) => {
     setPlaybackMenu(false);
+    setChaptersOpen(false);
+    recapReturn.current = false;
     setScreen(null);
     setNote(null);
     setBacked(false);
@@ -1338,18 +1497,42 @@ function Film({
     said.current = {};
     startAt(SEG[i].start - LEAD);
   };
-  /** A question answered: kept, and on to the next chapter. */
+  /** A question answered: kept (in place of any answer before), and on to the next chapter; or, picked on the look back, back to it. */
   const answer = (q: Asked, yes: boolean) => {
     const next = { ...said.current, [q.service]: yes };
     said.current = next;
     setAnswers(next);
     setAsking(null);
+    if (recapReturn.current) return toRecap();
     shut.current?.focus({ preventScroll: true });
     clock.current?.go(q.hold + 0.06, true);
+  };
+  /** The look back, after the last chapter (or a chapter seen again from it): stopped, each chapter's answer on its card. */
+  const toRecap = () => {
+    recapReturn.current = false;
+    toScreen("recap");
+    clock.current?.go(recapAt(ind), false);
+  };
+  /**
+   * A chapter picked, from the list or the look back: from its start, its
+   * question on the way, and on in order from there. Those jumped over keep
+   * what they had: not watched, unanswered (on the plan they're "Also
+   * available", as a no is), or the answer given before. From the look back
+   * (`back`), back to it once its question's answered.
+   */
+  const jump = (s: Service, back = false) => {
+    if (back) recapReturn.current = true;
+    setPlaybackMenu(false);
+    setChaptersOpen(false);
+    setAsking(null);
+    setScreen(null);
+    const start = chapterStart(ind, s);
+    clock.current?.go(start - LEAD, true, start);
   };
   const toPlan = () => startAt(PLAN_AT);
   /** Back to the picker, stopped. */
   const toPicker = () => {
+    recapReturn.current = false;
     setNote(null);
     toScreen("pick");
     clock.current?.go(HOLD, false);
@@ -1406,11 +1589,11 @@ function Film({
       }
       // A button's own Space still presses it; a field takes every key it's typed.
       const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
-      if (SCROLL_KEYS.has(e.key) && !typing && !(e.key === " " && e.target instanceof HTMLButtonElement) && !(e.target instanceof Element && e.target.closest(".film-choice, .film-note")))
+      if (SCROLL_KEYS.has(e.key) && !typing && !(e.key === " " && e.target instanceof HTMLButtonElement) && !(e.target instanceof Element && e.target.closest(".film-choice, .film-note, .film-recap")))
         e.preventDefault();
     };
     const still = (e: Event) => {
-      if (e.target instanceof Element && e.target.closest(".film-choice, .film-note")) return;
+      if (e.target instanceof Element && e.target.closest(".film-choice, .film-note, .film-recap")) return;
       if (!(e instanceof TouchEvent) || e.touches.length < 2) e.preventDefault();
     };
     document.addEventListener("keydown", onKey, true);
@@ -1428,6 +1611,42 @@ function Film({
     setMuted(!muted);
   };
   const elora = part === "direct" ? ELORA.direct : ELORA.intro;
+  /** Not drawn: the scene going out before a chapter jumped to. */
+  const cutOff = (start: number, duration: number) => cutAt !== null && start + duration <= cutAt + 0.01;
+  /** The chapter list: from the first chapter on, through the walkthrough (not over the look back, the plan or the note). */
+  const listing = isIndustry(part) && !screen && !note && room !== "none";
+  const chapterState = (s: Service): ChapterState => {
+    if (s === chapter) return "playing";
+    if (answers[s] !== undefined) return "watched";
+    return chapter && SERVICES.indexOf(s) < SERVICES.indexOf(chapter) ? "skipped" : "ahead";
+  };
+  const chapterList = (
+    <ol className="film-chapters-list">
+      {SERVICES.map((s) => {
+        const state = chapterState(s);
+        return (
+          <li key={s}>
+            <button
+              type="button"
+              className={cn("film-chapter", `is-${state}`)}
+              aria-label={`${CHAPTER[s]}, ${CHAPTER_SAYS[state]}`}
+              aria-current={state === "playing" ? "step" : undefined}
+              onClick={() => jump(s)}
+            >
+              <span className="film-chapter-mark" aria-hidden="true">
+                {state === "watched" && (
+                  <svg viewBox="0 0 20 20">
+                    <path d="M5.5 10.4l3 3 6-6.6" />
+                  </svg>
+                )}
+              </span>
+              <span className="film-chapter-name">{CHAPTER[s]}</span>
+            </button>
+          </li>
+        );
+      })}
+    </ol>
+  );
 
   return (
     <div
@@ -1447,7 +1666,7 @@ function Film({
 
         <ClipContext.Provider value={attach}>
           {parts.map(({ scene, start, duration }, i) => {
-            if (!near.includes(i)) return null;
+            if (!near.includes(i) || cutOff(start, duration)) return null;
             const p = propsOf(i, tall, ind, answers);
             const art = SCENES[scene.kind].art(p);
             const cam = cameraOf(scene.kind);
@@ -1511,7 +1730,7 @@ function Film({
         <div className="film-top">
           <div className="film-labels" aria-hidden="true">
             {parts.map(({ scene, start, duration }, i) => {
-              if (!near.includes(i)) return null;
+              if (!near.includes(i) || cutOff(start, duration)) return null;
               // Each label from its time (the first a moment in) to the next's, the last to a moment before the scene ends.
               return scene.labels.map(({ text, at }, k) => {
                 const next = scene.labels[k + 1];
@@ -1531,8 +1750,29 @@ function Film({
                 {way}
               </button>
             )}
+            {listing && room === "menu" && (
+              <button
+                type="button"
+                className="film-examples-button film-playback-trigger"
+                aria-expanded={chaptersOpen}
+                onClick={() => {
+                  setPlaybackMenu(false);
+                  setChaptersOpen((open) => !open);
+                }}
+              >
+                Chapters
+              </button>
+            )}
             {!note && (
-              <button type="button" className="film-examples-button film-playback-trigger" aria-expanded={playbackMenu} onClick={() => setPlaybackMenu((open) => !open)}>
+              <button
+                type="button"
+                className="film-examples-button film-playback-trigger"
+                aria-expanded={playbackMenu}
+                onClick={() => {
+                  setChaptersOpen(false);
+                  setPlaybackMenu((open) => !open);
+                }}
+              >
                 Options
               </button>
             )}
@@ -1550,6 +1790,11 @@ function Film({
               </svg>
             </button>
           </div>
+          {listing && room === "menu" && chaptersOpen && (
+            <nav className="film-playback-menu film-chapters film-chapters--menu" aria-label="Chapters">
+              {chapterList}
+            </nav>
+          )}
           {playbackMenu && (
             <div className="film-playback-menu" role="group" aria-label="Film options">
               {picked && part !== "finale" && (
@@ -1598,6 +1843,16 @@ function Film({
         <span className="film-clock" aria-hidden="true" />
       </div>
 
+      {/* The chapters, beside the set: where they are, and a way to any of them. */}
+      {listing && room === "side" && (
+        <nav className="film-chapters film-chapters--side" aria-label="Chapters">
+          <p className="film-chapters-h" aria-hidden="true">
+            Chapters
+          </p>
+          {chapterList}
+        </nav>
+      )}
+
       {screen === "pick" && (
         <div className="film-choice" role="group" aria-labelledby="film-choice-h">
           <h2 className="film-choice-h" id="film-choice-h">
@@ -1627,9 +1882,52 @@ function Film({
         </div>
       )}
 
+      {/* After the last chapter: all seven, with what they said to each, to see any again; then on to their plan. */}
+      {screen === "recap" && (
+        <div className="film-recap" role="group" aria-labelledby="film-recap-h">
+          <h2 className="film-recap-h" id="film-recap-h">
+            That’s everything. Anything you want to see again?
+          </h2>
+          <ol className="film-recap-cards">
+            {SERVICES.map((s, i) => {
+              const a = answers[s];
+              const said = a === true ? "Yes" : a === false ? "No" : "Not watched";
+              const again = a === undefined ? "Watch it" : "Watch again";
+              return (
+                <li key={s}>
+                  <button
+                    type="button"
+                    className={cn("film-recap-card", a === true ? "is-yes" : a === false ? "is-no" : "is-unwatched")}
+                    aria-label={`${CHAPTER[s]}: ${said}. ${again}`}
+                    onClick={() => jump(s, true)}
+                  >
+                    <span className="film-recap-num" aria-hidden="true">
+                      {String(i + 1).padStart(2, "0")}
+                    </span>
+                    <span className="film-recap-name">{CHAPTER[s]}</span>
+                    <span className="film-recap-said">{said}</span>
+                    <span className="film-recap-again" aria-hidden="true">
+                      {again}
+                      <svg viewBox="0 0 24 24">
+                        <path d="M9 6l6 6-6 6" />
+                      </svg>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+          <div className="film-recap-next">
+            <button ref={recapNext} type="button" className="film-book film-recap-plan" onClick={toPlan}>
+              Next: your plan
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* After each chapter: is this something they need? The film waits on it. */}
       {asking && !note && (
-        <div className="film-ask" role="group" aria-labelledby="film-ask-q" key={asking.hold}>
+        <div ref={askCard} className="film-ask" role="group" aria-labelledby="film-ask-q" key={asking.hold}>
           <div className="film-ask-words">
             <p className="film-ask-label">{ASK_LABEL[asking.service]}</p>
             <h2 className="film-ask-q" id="film-ask-q">
