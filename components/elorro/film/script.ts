@@ -19,7 +19,7 @@ export { LINES, TAKES, voiceFile, type VoiceId } from "@/components/elorro/film/
  *
  * Each scene runs at least `duration` seconds and holds Elora's lines. Her
  * words are Ashan's approved script (LINES), one file per line, recorded in
- * ten takes and cut by video/scripts/voice-v2.mjs into
+ * eleven takes and cut by video/scripts/voice-v2.mjs into
  * public/m/film/voice/v2/<line>.m4a; it writes where each caption-sized
  * chunk of each line starts and ends in its file (voice-v2.ts). Lines are
  * laid out from those times: a scene's first starts `lead` in, each next one

@@ -185,7 +185,7 @@ frame holds through 12 seconds.
 ## Elora's voice (/film)
 
 Since round 9 the film is told for the visitor's business, and Elora speaks
-Ashan's approved script from ten takes: ElevenLabs, voice "Sia - Natural
+Ashan's approved script from eleven takes: ElevenLabs, voice "Sia - Natural
 Conversational Creator", model Eleven v4, stability 50, similarity 75, each
 line its own paragraph. They're the source, kept in `voice/v2/` (Vercel
 ignores `video/`):
@@ -197,8 +197,9 @@ ignores `video/`):
 | `take-extra.mp3` | ask-1 ("Real quick, is this something your business needs?"), ask-2 ("And this one?", no longer used since round 11.3: found and skipped; its old file is left in place), then round 10's send line (`send-old`, no longer used: found and skipped) |
 | `take-r11.mp3` | reviews-shared, winery-reviews, dental-reviews, contractor-reviews, general-reviews, dental-photo (the new one), send (the new one) |
 | `take-asks.mp3` | each chapter's own question: ask-reviews, ask-site, ask-booking, ask-calls, ask-office, ask-photo (no longer used since round 12: found and skipped; its old file is left in place) |
-| `take-opener.mp3` | round 12's hook, all about the owner: hook-1 ("Hi, I'm Elora."), hook-2, hook-3 (two captions), hook-4 ("What kind of business do you run?", only on the way to the picker), then ask-social ("And last one, your social media?", the last chapter's question) |
+| `take-opener.mp3` | round 12's hook, all about the owner: its first three lines (hook-1-r12 to hook-3-r12, no longer used since round 12.2: found and skipped), hook-4 ("What kind of business do you run?", only on the way to the picker), then ask-social ("And last one, your social media?", the last chapter's question) |
 | `take-recap.mp3` | round 12.1's recap ("That's everything." / "Anything you want to see again?"), said as the look back comes up after the last chapter |
+| `take-opener-2.mp3` | round 12.2's hook, who she is and who Ashan and Jordan are first: hook-1 ("Hi, I'm Elora, Ashan and Jordan's assistant."), hook-2 ("They help owners like you get your business found, trusted and booked."), hook-3 ("Your presence, your reputation, your customers." / "Let me show you how.", two captions) |
 
 The words of every line, and the chunks its captions show, are in
 `components/elorro/film/lines.ts`; the takes' lists above are its `TAKES`.

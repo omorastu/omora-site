@@ -1,5 +1,5 @@
 /**
- * Elora's lines: Ashan's approved script, word for word, and the ten takes
+ * Elora's lines: Ashan's approved script, word for word, and the eleven takes
  * they're recorded in. Plain data, nothing imported: the film reads it
  * (script.ts), and so does video/scripts/voice-v2.mjs, which cuts the takes
  * into a file per line.
@@ -11,10 +11,11 @@
  * joined with spaces they're the line.
  */
 export const LINES = {
-  // Shared, before the pick: her hook, all about the owner (take-opener, round 12). Her fourth line only on the way to the
-  // picker, as it comes up (its heading is the same question).
-  "hook-1": ["Hi, I’m Elora."],
-  "hook-2": ["Your business deserves to be found, trusted and booked."],
+  // Shared, before the pick: her hook, who she is and who Ashan and Jordan are, then the owner's (take-opener-2, round
+  // 12.2). Her fourth line (take-opener, round 12) only on the way to the picker, as it comes up (its heading is the same
+  // question).
+  "hook-1": ["Hi, I’m Elora, Ashan and Jordan’s assistant."],
+  "hook-2": ["They help owners like you get your business found, trusted and booked."],
   "hook-3": ["Your presence, your reputation, your customers.", "Let me show you how."],
   "hook-4": ["What kind of business do you run?"],
   // 1 Getting found.
@@ -93,8 +94,12 @@ export const LINES = {
  * public/m/film/voice/v2/ask-2.m4a, is left where it is), her first hook
  * (said anew in take-opener, round 12: the new lines took its ids, hook-1 to
  * hook-4, so their files are the new ones; the old are still in
- * take-shared), and the last chapter's question as photo and video's
- * (ask-photo.m4a is left where it is; social media's is in take-opener).
+ * take-shared), the last chapter's question as photo and video's
+ * (ask-photo.m4a is left where it is; social media's is in take-opener), and
+ * round 12's first three hook lines (said anew in take-opener-2, round 12.2:
+ * the new lines took their ids again, hook-1 to hook-3, so their files are
+ * the new ones; round 12's are still in take-opener, before hook-4, which is
+ * still said from there).
  */
 export const RETIRED = {
   closer: ["Want a closer look at any of it?", "Pick one, or go straight to your plan."],
@@ -106,12 +111,15 @@ export const RETIRED = {
   "ask-photo": ["And last one, photos and video?"],
   "dental-photo-old": ["They shoot photos and video that make your practice feel welcoming,", "before anyone walks in."],
   "send-old": ["Send them a quick note, and they’ll get back to you within the hour."],
+  "hook-1-r12": ["Hi, I’m Elora."],
+  "hook-2-r12": ["Your business deserves to be found, trusted and booked."],
+  "hook-3-r12": ["Your presence, your reputation, your customers.", "Let me show you how."],
 } as const satisfies Record<string, readonly string[]>;
 export type RetiredId = keyof typeof RETIRED;
 export type VoiceId = keyof typeof LINES;
 /** Where her lines' files are (video/scripts/voice-v2.mjs makes them). */
 export const voiceFile = (id: VoiceId) => `/m/film/voice/v2/${id}.m4a`;
-/** The ten takes, as recorded, and the lines in each, in order (video/voice/v2/). */
+/** The eleven takes, as recorded, and the lines in each, in order (video/voice/v2/). */
 export const TAKES: Record<string, readonly (VoiceId | RetiredId)[]> = {
   "take-shared": ["hook-1-old", "hook-2-old", "hook-3-old", "hook-4-old", "found-top", "site-shared", "office", "closer", "plan", "close"],
   "take-winery": ["winery-found", "winery-site", "winery-booking", "winery-calls", "winery-tools", "winery-photo"],
@@ -121,6 +129,7 @@ export const TAKES: Record<string, readonly (VoiceId | RetiredId)[]> = {
   "take-extra": ["ask-1", "ask-2", "send-old"],
   "take-r11": ["reviews-shared", "winery-reviews", "dental-reviews", "contractor-reviews", "general-reviews", "dental-photo", "send"],
   "take-asks": ["ask-reviews", "ask-site", "ask-booking", "ask-calls", "ask-office", "ask-photo"],
-  "take-opener": ["hook-1", "hook-2", "hook-3", "hook-4", "ask-social"],
+  "take-opener": ["hook-1-r12", "hook-2-r12", "hook-3-r12", "hook-4", "ask-social"],
   "take-recap": ["recap"],
+  "take-opener-2": ["hook-1", "hook-2", "hook-3"],
 };

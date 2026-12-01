@@ -6,9 +6,9 @@
  * missing here is captioned only, on estimated timing.
  */
 export const V2: Record<string, { file: number; chunks: [start: number, end: number][] }> = {
-  "hook-1": { file: 1.625, chunks: [[0.08, 1.336]] },
-  "hook-2": { file: 3.994, chunks: [[0.268, 3.761]] },
-  "hook-3": { file: 5.178, chunks: [[0.224, 3.448], [3.921, 4.905]] },
+  "hook-1": { file: 3.622, chunks: [[0.09, 3.403]] },
+  "hook-2": { file: 4.621, chunks: [[0.204, 4.345]] },
+  "hook-3": { file: 5.132, chunks: [[0.254, 3.578], [3.918, 4.9]] },
   "hook-4": { file: 2.043, chunks: [[0.266, 1.8]] },
   "winery-found": { file: 6.2, chunks: [[0.04, 2.63], [2.63, 5.926]] },
   "dental-found": { file: 7.012, chunks: [[0.05, 2.888], [3.136, 6.803]] },
