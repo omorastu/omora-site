@@ -49,6 +49,7 @@ export const V2: Record<string, { file: number; chunks: [start: number, end: num
   "ask-calls": { file: 1.881, chunks: [[0.237, 1.645]] },
   "ask-office": { file: 2.043, chunks: [[0.225, 1.79]] },
   "ask-social": { file: 2.856, chunks: [[0.233, 2.633]] },
+  "recap": { file: 2.926, chunks: [[0.07, 0.896], [1.337, 2.686]] },
   "plan": { file: 7.105, chunks: [[0.229, 3.251], [3.68, 6.842]] },
   "close": { file: 6.594, chunks: [[0.257, 2.254], [2.351, 4.192], [4.593, 6.415]] },
   "send": { file: 11.819, chunks: [[0.304, 3.121], [3.373, 6.376], [6.376, 8.237], [8.76, 11.68]] },

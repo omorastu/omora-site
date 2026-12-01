@@ -174,8 +174,14 @@ const chapterStart = (ind: Industry, s: Service) => partOf(`${FIRST_SCENE[s]}-${
 /** The chapter playing at `t` in the part `seg` (from a moment before its first scene: a jump starts there), or none. */
 const chapterAt = (t: number, seg: SegmentId): Service | null =>
   isIndustry(seg) ? (SERVICES.filter((s) => chapterStart(seg, s) <= t + LEAD + 0.01).pop() ?? SERVICES[0]) : null;
-/** Where the film stops for the look back, once a walkthrough's last chapter is done: its last scene all gone (film.css, film-out: 0.6 s past its end). */
-const recapAt = (ind: Industry) => +(SEG[ind].end + 0.8).toFixed(3);
+/**
+ * The look back, once a walkthrough's last chapter is done: it comes up as
+ * its part starts, she says its title's words over it, and the film stops
+ * once she has (RECAP_HOLD). Back from a chapter seen again, it's there,
+ * stopped: she doesn't say it again.
+ */
+const RECAP = partOf("recap");
+const RECAP_HOLD = +(RECAP.start + (RECAP.scene.lines[RECAP.scene.lines.length - 1]?.end ?? 0.35) + 0.25).toFixed(3);
 /** A chapter in the list: playing, watched (its question answered), ahead, or jumped over (not watched). */
 type ChapterState = "playing" | "watched" | "ahead" | "skipped";
 const CHAPTER_SAYS: Record<ChapterState, string> = { playing: "playing", watched: "watched", ahead: "ahead", skipped: "not watched" };
@@ -247,6 +253,16 @@ const TALL = "(max-width: 767px) and (max-aspect-ratio: 3/4)";
 const STALL_MS = 2000;
 /** Her voice against the film (script.ts): the stretches of her files, and between them, where she waits. */
 const VOICE = voiceStretches();
+/**
+ * Where a chapter seen again without its question stops (from the look back,
+ * already answered): before the question comes up, and before her file for
+ * it starts (a little before her first word, in the quiet at its head).
+ */
+const beforeAsk = (a: Asked) => {
+  const line = partOf(a.scene).scene.lines.find((l) => l.heading && l.voice);
+  const said = line && VOICE.find((v) => v.src === line.voice && v.film >= a.show - 1.5 && v.film <= a.show + 0.5);
+  return +(Math.min(a.show, said?.film ?? a.show) - 0.05).toFixed(3);
+};
 const HAS_VOICE = VOICE.length > 0;
 /** A wait shorter than this, she plays through. */
 const MIN_WAIT = 0.2;
@@ -329,7 +345,10 @@ const same = (a: number[], b: number[]) => a.length === b.length && a.every((x, 
 
 /** Over the film: the picker, the look back after the last chapter, or neither. */
 type Screen = "pick" | "recap" | null;
-const screenAt = (t: number): Screen => (segOf(t).id === "pick" ? "pick" : null);
+const screenAt = (t: number): Screen => {
+  const id = segOf(t).id;
+  return id === "pick" ? "pick" : id === "recap" ? "recap" : null;
+};
 /** The note to send: being written, or sent. */
 type Note = "form" | "sent" | null;
 type Showing = { at: number; run: boolean; review: boolean; ind?: Industry; answers?: Answers; note?: boolean; recap?: boolean; memory?: Visit };
@@ -395,9 +414,10 @@ declare global {
       /** When the picker comes up, as she asks. */
       pickAt: number;
       asks: Asked[];
-      /** Each business's chapters' starts, and where its look back stops. */
+      /** Each business's chapters' starts. */
       chapters: Record<string, Record<string, number>>;
-      recap: Record<string, number>;
+      /** The look back's part: where it starts (she speaks), and where it stops. */
+      recap: { start: number; hold: number };
       closeEnd: number;
       sendHold: number;
       voice: typeof VOICE;
@@ -437,7 +457,7 @@ export function opening(q: URLSearchParams): (Showing & { door: boolean }) | nul
   // The way in: through the door, her hook, then the picker; or, for a business already known, its walkthrough.
   if (at === null) return { at: ind ? SEG.direct.start : 0, run: true, review: false, ind, door: true };
   if (at === "choice" || at === "pick") return { at: HOLD, run: false, review: true, door: false };
-  if (at === "recap") return { at: recapAt(ind ?? "general"), run: false, review: true, ind: ind ?? "general", answers, recap: true, door: false };
+  if (at === "recap") return { at: RECAP_HOLD, run: false, review: true, ind: ind ?? "general", answers, recap: true, door: false };
   if (at === "plan") return { at: run ? PLAN_AT : SEG.finale.start + Number(q.get("in") ?? 1.2), run, review: true, ind, answers, door: false };
   // (&in=3: three seconds into her lines over it, a caption up.)
   if (at === "note") return { at: q.has("in") ? SEND.start + Number(q.get("in")) : SEND_HOLD, run: false, review: true, ind, answers: answers ?? { found: true }, note: true, door: false };
@@ -461,7 +481,7 @@ if (typeof window !== "undefined")
     pickAt: PICK_AT,
     asks: ASKS,
     chapters: Object.fromEntries(INDUSTRIES.map((i) => [i, Object.fromEntries(SERVICES.map((s) => [s, chapterStart(i, s)]))])),
-    recap: Object.fromEntries(INDUSTRIES.map((i) => [i, recapAt(i)])),
+    recap: { start: RECAP.start, hold: RECAP_HOLD },
     closeEnd: CLOSE_END,
     sendHold: SEND_HOLD,
     voice: VOICE,
@@ -718,6 +738,12 @@ function Film({
   const [cutAt, setCutAt] = useState<number | null>(null);
   /** A chapter picked on the look back: once its question's answered, back to the look back. */
   const recapReturn = useRef(false);
+  /**
+   * A chapter already answered, picked on the look back: seen again without
+   * its question. Where, on the timeline, it goes back to the look back (just
+   * before its question would come up); none otherwise.
+   */
+  const rewatch = useRef<number | null>(null);
   const room = useChapterRoom();
   const [chaptersOpen, setChaptersOpen] = useState(false);
   const recapNext = useRef<HTMLButtonElement>(null);
@@ -1181,7 +1207,8 @@ function Film({
     const segEnd = () => {
       if (seg === "intro") return HOLD;
       if (seg === "direct") return SEG.direct.end + EXIT;
-      if (isIndustry(seg)) return nextAsk()?.hold ?? SEG[seg].end + EXIT;
+      if (isIndustry(seg)) return rewatch.current ?? nextAsk()?.hold ?? SEG[seg].end + EXIT;
+      if (seg === "recap") return RECAP_HOLD;
       if (seg === "finale") return CLOSE_END;
       if (seg === "send") return SEND_HOLD;
       return Infinity;
@@ -1199,13 +1226,14 @@ function Film({
       const c = chapterAt(t, seg);
       setChapter((had) => (had === c ? had : c));
     };
-    /** The question up, as the clock reaches it (and down once it's been left). */
+    /** The question up, as the clock reaches it (and down once it's been left); none in a chapter seen again without it. */
     let askTimer = 0;
+    const askNow = (t: number) => (rewatch.current === null ? askAt(t, seg) : null);
     const keepAsk = (t: number) => {
-      const up = askAt(t, seg);
+      const up = askNow(t);
       setAsking((had) => (had?.hold === up?.hold ? had : up));
       clearTimeout(askTimer);
-      const next = !paused && ASKS.find((a) => a.segment === seg && a.show > t);
+      const next = !paused && rewatch.current === null && ASKS.find((a) => a.segment === seg && a.show > t);
       if (next) askTimer = window.setTimeout(() => keepAsk(now()), Math.max(20, (next.show - t) * 1000 + 20));
     };
     const quiet = () => {
@@ -1262,15 +1290,23 @@ function Film({
       } else if (seg === "direct") go(SEG[chosen.current ?? "general"].start - LEAD, true);
       else if (isIndustry(seg)) {
         const ask = nextAsk();
-        // Stopped on the question, once she's asked it; after the last, the look back over them all, before their plan.
-        if (ask) go(ask.hold, false);
-        else {
-          const ind = seg;
+        if (rewatch.current !== null) {
+          // A chapter seen again from the look back, already answered: back there, before its question, its answer kept.
+          rewatch.current = null;
           recapReturn.current = false;
-          go(recapAt(ind), false);
+          go(RECAP_HOLD, false);
           toScreen("recap");
         }
-      } else if (seg === "finale") {
+        // Stopped on the question, once she's asked it; after the last, the look back over them all, before their plan
+        // (she says its words as it comes up, and it stops once she has).
+        else if (ask) go(ask.hold, false);
+        else {
+          recapReturn.current = false;
+          go(RECAP.start, true);
+          toScreen("recap");
+        }
+      } else if (seg === "recap") go(RECAP_HOLD, false);
+      else if (seg === "finale") {
         if (SERVICES.some((x) => said.current[x] === true)) {
           setBacked(false);
           setNote("form");
@@ -1328,7 +1364,7 @@ function Film({
       const id = segOf(t).id;
       setPart((had) => (had === id ? had : id));
       keepChapter(t);
-      const up = askAt(t, seg);
+      const up = askNow(t);
       setAsking((had) => (had?.hold === up?.hold ? had : up));
       if (HAS_VOICE && t - warmAt > 4) {
         warmAt = t;
@@ -1432,8 +1468,10 @@ function Film({
     if (screen === "recap" && !review) recapNext.current?.focus({ preventScroll: true });
   }, [screen, review]);
 
-  // A question up: the focus on Yes, so a keyboard or a screen reader is there to answer it.
+  // A question up: the focus on Yes, so a keyboard or a screen reader is there to answer it. (And her line for the look
+  // back, far on along the timeline from where it comes up, fetched ahead: once.)
   useEffect(() => {
+    if (asking && HAS_VOICE) warmFrom(RECAP.start, 4);
     if (asking && !review) yes.current?.focus({ preventScroll: true });
   }, [asking, review]);
 
@@ -1480,6 +1518,7 @@ function Film({
     setPlaybackMenu(false);
     setChaptersOpen(false);
     recapReturn.current = false;
+    rewatch.current = null;
     setScreen(null);
     setNote(null);
     setBacked(false);
@@ -1507,21 +1546,26 @@ function Film({
     shut.current?.focus({ preventScroll: true });
     clock.current?.go(q.hold + 0.06, true);
   };
-  /** The look back, after the last chapter (or a chapter seen again from it): stopped, each chapter's answer on its card. */
+  /** Back to the look back, from a chapter seen again from it: stopped (she doesn't say its words again), each chapter's answer on its card. */
   const toRecap = () => {
     recapReturn.current = false;
+    rewatch.current = null;
     toScreen("recap");
-    clock.current?.go(recapAt(ind), false);
+    clock.current?.go(RECAP_HOLD, false);
   };
   /**
    * A chapter picked, from the list or the look back: from its start, its
    * question on the way, and on in order from there. Those jumped over keep
    * what they had: not watched, unanswered (on the plan they're "Also
    * available", as a no is), or the answer given before. From the look back
-   * (`back`), back to it once its question's answered.
+   * (`back`), back to it once its question's answered; or, for a chapter
+   * already answered there, seen again without its question, and back to the
+   * look back just before it would come, the answer as it was.
    */
   const jump = (s: Service, back = false) => {
     if (back) recapReturn.current = true;
+    const seen = back && said.current[s] !== undefined ? ASKS.find((a) => a.segment === ind && a.service === s) : undefined;
+    rewatch.current = seen ? beforeAsk(seen) : null;
     setPlaybackMenu(false);
     setChaptersOpen(false);
     setAsking(null);
@@ -1533,6 +1577,7 @@ function Film({
   /** Back to the picker, stopped. */
   const toPicker = () => {
     recapReturn.current = false;
+    rewatch.current = null;
     setNote(null);
     toScreen("pick");
     clock.current?.go(HOLD, false);
@@ -1835,7 +1880,7 @@ function Film({
         {/* How far into the part playing: the hook, a walkthrough, or the plan and the close; none on the picker or the note. */}
         <div className={cn("film-progress", (screen || note) && "is-hidden")} aria-hidden="true">
           {segments
-            .filter((p) => p.id !== "pick" && p.id !== "send")
+            .filter((p) => p.id !== "pick" && p.id !== "recap" && p.id !== "send")
             .map((p) => (
               <i key={p.id} className={p.id === "finale" ? "is-last" : undefined} style={{ "--from": sec(p.start), "--len": sec(p.end - p.start) } as Vars} />
             ))}

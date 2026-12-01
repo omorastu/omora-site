@@ -2,9 +2,9 @@
 //
 //   npm run voice-v2
 //
-// Reads the nine takes in voice/v2/ (take-shared.mp3, take-winery.mp3,
+// Reads the ten takes in voice/v2/ (take-shared.mp3, take-winery.mp3,
 // take-dental.mp3, take-contractor.mp3, take-general.mp3, take-extra.mp3,
-// take-r11.mp3, take-asks.mp3, take-opener.mp3: each the lines
+// take-r11.mp3, take-asks.mp3, take-opener.mp3, take-recap.mp3: each the lines
 // components/elorro/film/lines.ts lists for it, in order, a paragraph each).
 // A line the film no longer says (lines.ts, RETIRED: the first hook and the
 // closer look's, in take-shared; the old photo line for a practice, in

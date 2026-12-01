@@ -457,6 +457,15 @@ const FIND_TALL = {
   page: [732, 30, 110], you: { y: 770, h: 150, title: [40, 70, 56], star: [44, 92, 1.3], sub: [260, 122, 30] },
 };
 
+/**
+ * The move to the top, in seconds from its start (`move`), so that no two
+ * boxes ever touch: the business's result goes from page two (fading, drifting
+ * up a little), then the results make room at the top (sliding down a row,
+ * the business's result's height and a gap), then it lands there, in gold.
+ * (In a column, a slide straight up would take it through all three.) Under
+ * reduced motion the slide's a cut, which comes once it's gone from page two.
+ */
+const MOVE = { gone: 0.3, room: 0.3, roomLen: 0.9, land: 0.8, landLen: 0.8 };
 /** When things happen in the search: page two as she says so, the move to the top, the AI answers. */
 const foundAt = (p: ArtProps) => {
   const page = Math.max(2.2, (p.at[1] ?? 2.4) - 0.2);
@@ -520,7 +529,7 @@ function Found(p: ArtProps): SceneArt {
             {[0, 1, 2].map((i) => {
               const y = S.res.y + i * S.res.gap;
               return (
-                <g key={i} {...b("moveto", T.move, { len: 1.3, dy: S.res.gap })}>
+                <g key={i} {...b("moveto", T.move + MOVE.room, { len: MOVE.roomLen, dy: Y.h + S.res.gap - S.res.h })}>
                   <g {...b("rise", 1.4 + i * 0.15, { len: 0.8 })}>
                     <rect className="card card--deep" x={S.x} y={y} width={S.w} height={S.res.h} rx="16" />
                     <path className="s-dim thick" d={`M ${S.x + 34} ${y + S.res.l1} h ${S.res.w1 - i * 40}`} />
@@ -538,10 +547,12 @@ function Found(p: ArtProps): SceneArt {
                 </text>
               </g>
             </g>
-            <g {...b("moveto", T.move, { len: 1.3, dy: S.res.y - Y.y })}>
+            <g {...b("away", T.move, { len: MOVE.gone, dy: -16 })}>
               <g {...b("rise", T.you, { len: 0.9 })}>{result(false)}</g>
-              {/* At the top, in gold. */}
-              <g {...b("fade", T.move + 0.6, { len: 0.8 })}>{result(true)}</g>
+            </g>
+            {/* At the top, in gold. */}
+            <g transform={`translate(0 ${S.res.y - Y.y})`}>
+              <g {...b("drop", T.move + MOVE.land, { len: MOVE.landLen, dy: -24 })}>{result(true)}</g>
             </g>
           </Art>
         </Stage>
@@ -1948,6 +1959,7 @@ const clinicalSfx = (): [number, Cue][] => [[5.9, "tick"], [10.1, "tick"], [14.6
 export const SCENES: Record<Kind, Def> = {
   opener: { art: Opener },
   pick: { art: ChoiceBackdrop },
+  recap: { art: ChoiceBackdrop },
   found: { art: Found, sfx: () => [[0.5, "tap"], [0.75, "tap"], [1, "tap"]] },
   reviews: {
     art: Reviews,
@@ -2012,6 +2024,7 @@ type Camera = { px: string; py: string; z0: number; z1: number; ry: string };
 const CAMERA: Record<Kind, Camera> = {
   opener: { px: "0%", py: "-1.2%", z0: 1.02, z1: 1.1, ry: "0deg" },
   pick: { px: "0%", py: "0%", z0: 1, z1: 1.02, ry: "0deg" },
+  recap: { px: "0%", py: "0%", z0: 1, z1: 1.02, ry: "0deg" },
   found: { px: "-1%", py: "0%", z0: 1.02, z1: 1.06, ry: "2deg" },
   reviews: { px: "0.8%", py: "0%", z0: 1.02, z1: 1.05, ry: "0deg" },
   site: { px: "0%", py: "-0.8%", z0: 1, z1: 1.05, ry: "0deg" },

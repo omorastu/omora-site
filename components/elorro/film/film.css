@@ -518,6 +518,7 @@
 .film .fx-pass { animation-name: fx-pass; animation-timing-function: cubic-bezier(.5, 0, .75, .4); }
 .film .fx-come { animation-name: fx-come; }
 .film .fx-drop { animation-name: fx-drop; }
+.film .fx-away { animation-name: fx-away; }
 
 @keyframes fx-fade { from { opacity: 0; } }
 @keyframes fx-out { to { opacity: 0; } }
@@ -545,6 +546,8 @@
 @keyframes fx-pass { to { opacity: 0; transform: scale(1.05); } }
 @keyframes fx-come { from { opacity: 0; transform: scale(.96); } }
 @keyframes fx-drop { from { opacity: 0; transform: translate3d(0, var(--dy, -40px), 0); } }
+/* Gone, drifting a little as it fades. */
+@keyframes fx-away { to { opacity: 0; transform: translate3d(var(--dx, 0), var(--dy, 0), 0); } }
 
 /* ---------- Elora ----------
    Full size in her scene, then to her corner, scaled down (so she's drawn
@@ -838,19 +841,27 @@
   background-clip: text;
   animation: choice-in .8s var(--film-ease) both;
 }
+/* The cards: all one size, whatever the length of each one's words. Each
+   card's look, title and line sit on rows the three share (a subgrid), so
+   the cards are the same height and their titles and lines start level, even
+   when one title or line runs to more lines than the others'; and a picture
+   never sets its card's size (it fills its look, a fixed shape). */
 .film-cards {
   display: grid;
   grid-template-columns: repeat(3, min(calc(21.5 * var(--fr)), 29vw));
-  gap: calc(1.5 * var(--fr));
+  grid-template-rows: repeat(3, auto);
+  gap: 0 calc(1.5 * var(--fr));
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.film-cards li { display: flex; }
+.film-cards li { display: grid; grid-row: span 3; grid-template-rows: subgrid; }
 .film-card {
   position: relative;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  row-gap: 0;
   width: 100%;
   margin: 0;
   padding: 0 0 calc(1.125 * var(--fr));
@@ -868,12 +879,12 @@
 }
 .film-cards li:nth-child(2) .film-card { animation-delay: .08s; }
 .film-cards li:nth-child(3) .film-card { animation-delay: .16s; }
-.film-card-look { display: block; aspect-ratio: 16 / 10; overflow: hidden; border-bottom: 1px solid rgb(244 241 234 / .1); background: var(--night); }
+.film-card-look { position: relative; display: block; aspect-ratio: 16 / 10; overflow: hidden; border-bottom: 1px solid rgb(244 241 234 / .1); background: var(--night); }
 .film-card-look picture { display: contents; }
-.film-card-look img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .6s var(--film-ease); }
-.film-card-words { display: flex; flex-direction: column; gap: calc(.375 * var(--fr)); padding: calc(1 * var(--fr)) calc(1.125 * var(--fr)) 0; }
-.film-card-title { font-family: var(--display); font-size: calc(1.75 * var(--fr)); font-weight: 500; line-height: 1.1; letter-spacing: -.005em; }
-.film-card-line { font-size: max(calc(.9375 * var(--fr)), 13px); line-height: 1.4; color: rgb(244 241 234 / .7); }
+.film-card-look img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .6s var(--film-ease); }
+.film-card-words { display: contents; }
+.film-card-title { padding: calc(1 * var(--fr)) calc(1.125 * var(--fr)) 0; font-family: var(--display); font-size: calc(1.75 * var(--fr)); font-weight: 500; line-height: 1.1; letter-spacing: -.005em; }
+.film-card-line { padding: calc(.375 * var(--fr)) calc(1.125 * var(--fr)) 0; font-size: max(calc(.9375 * var(--fr)), 13px); line-height: 1.4; color: rgb(244 241 234 / .7); }
 .film-card-seen {
   position: absolute;
   top: calc(.75 * var(--fr));
@@ -937,29 +948,36 @@
   .film-next:hover { color: var(--paper); }
   .film-next.is-main:hover { box-shadow: inset 0 0 0 100vmax rgb(32 20 4 / .16), 0 0 calc(2.25 * var(--fr)) rgb(190 150 69 / .32); }
 }
-/* A phone upright: the cards stacked, each a row (its look, then its words), big enough to tap. */
+/* A phone upright: the cards stacked, each a row (its look, then its words),
+   big enough to tap; all three rows as tall as the tallest (1fr rows), the
+   words from the top of each, so they start level. */
 @media (max-width: 767px) {
   .film-choice { justify-content: flex-start; padding: calc(64px + env(safe-area-inset-top)) 16px 0; }
   .film-choice-h { margin-bottom: 14px; font-size: calc(1.625 * var(--fr)); }
-  .film-cards { grid-template-columns: 1fr; gap: 10px; width: 100%; max-width: 440px; }
-  .film-card { flex-direction: row; align-items: stretch; min-height: 84px; padding: 0; border-radius: 12px; }
+  .film-cards { grid-template-columns: 1fr; grid-template-rows: none; grid-auto-rows: 1fr; gap: 10px; width: 100%; max-width: 440px; }
+  .film-cards li { display: flex; grid-row: auto; }
+  .film-card { display: flex; grid-row: auto; flex-direction: row; align-items: stretch; min-height: 84px; padding: 0; border-radius: 12px; }
   .film-card-look { flex: 0 0 31%; aspect-ratio: auto; border-bottom: 0; border-right: 1px solid rgb(244 241 234 / .1); }
-  .film-card-words { justify-content: center; gap: 4px; padding: 10px 44px 10px 14px; }
+  .film-card-words { display: flex; flex-direction: column; justify-content: flex-start; gap: 4px; padding: 12px 44px 12px 14px; }
+  .film-card-title, .film-card-line { padding: 0; }
   .film-card-title { font-size: calc(1.25 * var(--fr)); }
   .film-card-line { font-size: 13px; }
   .film-card-seen { top: 50%; right: 12px; margin-top: -13px; width: 26px; height: 26px; }
   .film-next { margin-top: 14px; }
 }
-/* A phone on its side: one row, small. */
+/* A phone on its side: one row, small; the cards as on a desktop (look,
+   title, line on shared rows), whatever the upright phone's rules above say
+   (a narrow phone on its side is under 768 wide too). */
 @media (max-height: 560px) and (min-aspect-ratio: 1/1) {
   .film-choice { padding: 52px 16px calc(var(--cap-b) + 2.5 * var(--cap-size)); }
   .film-choice-h { margin-bottom: 10px; font-size: 22px; }
-  .film-cards { grid-template-columns: repeat(3, min(200px, 28vw)); gap: 12px; }
-  .film-card { padding-bottom: 10px; border-radius: 10px; }
-  .film-card-look { aspect-ratio: 16 / 8; }
-  .film-card-words { padding: 8px 10px 0; gap: 2px; }
-  .film-card-title { font-size: 16px; }
-  .film-card-line { font-size: 12px; }
+  .film-cards { grid-template-columns: repeat(3, min(200px, 28vw)); grid-template-rows: repeat(3, auto); grid-auto-rows: auto; gap: 0 12px; width: auto; max-width: none; }
+  .film-cards li { display: grid; grid-row: span 3; }
+  .film-card { display: grid; grid-row: span 3; align-items: normal; min-height: 0; padding: 0 0 10px; border-radius: 10px; }
+  .film-card-look { flex: none; aspect-ratio: 16 / 8; border-right: 0; border-bottom: 1px solid rgb(244 241 234 / .1); }
+  .film-card-words { display: contents; }
+  .film-card-title { padding: 8px 10px 0; font-size: 16px; }
+  .film-card-line { padding: 2px 10px 0; font-size: 12px; }
   .film-next { margin-top: 8px; }
 }
 
@@ -973,7 +991,7 @@
   .film-lens, .film-far, .film-orbit, .film-scene.is-last .film-lens, .film-grain, .film-logo-shine { animation: none; }
   .film-sweep { display: none; }
   .film .fx-rise, .film .fx-pop, .film .fx-focus, .film .fx-open, .film .fx-draw, .film .fx-grow, .film .fx-tall, .film .fx-glow { animation-name: fx-fade; }
-  .film .fx-lift { animation-name: fx-out; }
+  .film .fx-lift, .film .fx-away { animation-name: fx-out; }
   .film .fx-draw { stroke-dasharray: none; }
   .film .fx-undraw { animation-name: fx-out; stroke-dasharray: none; }
   .film .fx-slide, .film .fx-blink, .film .fx-press { animation-name: none; }

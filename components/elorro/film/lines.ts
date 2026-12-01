@@ -1,5 +1,5 @@
 /**
- * Elora's lines: Ashan's approved script, word for word, and the nine takes
+ * Elora's lines: Ashan's approved script, word for word, and the ten takes
  * they're recorded in. Plain data, nothing imported: the film reads it
  * (script.ts), and so does video/scripts/voice-v2.mjs, which cuts the takes
  * into a file per line.
@@ -72,6 +72,8 @@ export const LINES = {
   "ask-calls": ["Are calls slipping through?"],
   "ask-office": ["Could you use a few hours back?"],
   "ask-social": ["And last one, your social media?"],
+  // The look back, after the last chapter: as it comes up, at the end of a walkthrough (its title is the same words).
+  recap: ["That’s everything.", "Anything you want to see again?"],
   // The plan, the close, and the note they send.
   plan: ["After the first call, you get it all on one page:", "what they’ll do, in what order, and how long it takes."],
   close: ["One plan, built by the two of them,", "and looked after once it’s live.", "If that sounds right, book a call."],
@@ -109,7 +111,7 @@ export type RetiredId = keyof typeof RETIRED;
 export type VoiceId = keyof typeof LINES;
 /** Where her lines' files are (video/scripts/voice-v2.mjs makes them). */
 export const voiceFile = (id: VoiceId) => `/m/film/voice/v2/${id}.m4a`;
-/** The nine takes, as recorded, and the lines in each, in order (video/voice/v2/). */
+/** The ten takes, as recorded, and the lines in each, in order (video/voice/v2/). */
 export const TAKES: Record<string, readonly (VoiceId | RetiredId)[]> = {
   "take-shared": ["hook-1-old", "hook-2-old", "hook-3-old", "hook-4-old", "found-top", "site-shared", "office", "closer", "plan", "close"],
   "take-winery": ["winery-found", "winery-site", "winery-booking", "winery-calls", "winery-tools", "winery-photo"],
@@ -120,4 +122,5 @@ export const TAKES: Record<string, readonly (VoiceId | RetiredId)[]> = {
   "take-r11": ["reviews-shared", "winery-reviews", "dental-reviews", "contractor-reviews", "general-reviews", "dental-photo", "send"],
   "take-asks": ["ask-reviews", "ask-site", "ask-booking", "ask-calls", "ask-office", "ask-photo"],
   "take-opener": ["hook-1", "hook-2", "hook-3", "hook-4", "ask-social"],
+  "take-recap": ["recap"],
 };

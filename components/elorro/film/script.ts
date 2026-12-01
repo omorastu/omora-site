@@ -19,7 +19,7 @@ export { LINES, TAKES, voiceFile, type VoiceId } from "@/components/elorro/film/
  *
  * Each scene runs at least `duration` seconds and holds Elora's lines. Her
  * words are Ashan's approved script (LINES), one file per line, recorded in
- * nine takes and cut by video/scripts/voice-v2.mjs into
+ * ten takes and cut by video/scripts/voice-v2.mjs into
  * public/m/film/voice/v2/<line>.m4a; it writes where each caption-sized
  * chunk of each line starts and ends in its file (voice-v2.ts). Lines are
  * laid out from those times: a scene's first starts `lead` in, each next one
@@ -99,7 +99,7 @@ function estimate(id: VoiceId) {
 
 /* ── The scenes ─────────────────────────────────────────────────────────── */
 
-export type Kind = "opener" | "pick" | "found" | "reviews" | "site" | "booking" | "calls" | "office" | "tools" | "photo" | "plan" | "close" | "send";
+export type Kind = "opener" | "pick" | "found" | "reviews" | "site" | "booking" | "calls" | "office" | "tools" | "photo" | "recap" | "plan" | "close" | "send";
 
 /**
  * The seven things the film shows, each asked about once its scene is over:
@@ -364,6 +364,10 @@ const PLANS: Plan[] = [
   // The same, for a business already known (/film?for=…): her hook (the same three lines), and on into its walkthrough.
   { id: "opener-direct", kind: "opener", label: "", duration: 8, say: ["hook-1", "hook-2", "hook-3"], lead: OPENER_LEAD, gap: 0.45, tail: 0.3 },
   ...INDUSTRIES.flatMap(walk),
+  // The look back, after a walkthrough's last chapter: the picker's backdrop, and her line as it comes up (film.tsx), the
+  // same words as its title, so on screen there and not as a caption; the film stops for it once she's said it
+  // (RECAP_HOLD). Back from a chapter seen again, it's there stopped, and she doesn't say it again.
+  { id: "recap", kind: "recap", label: "", duration: 2, say: ["recap"], heading: true, lead: 0.4, tail: 0.6 },
   // Their plan (titled and itemised for their business), then the close.
   { id: "plan", kind: "plan", label: "Your plan", duration: 8.4, say: ["plan"], lead: 0.4, tail: 1.2 },
   { id: "close", kind: "close", label: "", duration: 7.5, say: ["close"], lead: 0, tail: 1.4 },
@@ -377,7 +381,7 @@ export const sceneById = (id: string) => scenes.find((s) => s.id === id)!;
 
 /* ── The parts of the film, on one timeline ─────────────────────────────── */
 
-export type SegmentId = "intro" | "pick" | "direct" | Industry | "finale" | "send";
+export type SegmentId = "intro" | "pick" | "direct" | Industry | "recap" | "finale" | "send";
 export type Segment = { id: SegmentId; scenes: string[]; joined?: boolean };
 export const SEGMENTS: Segment[] = [
   { id: "intro", scenes: ["opener"] },
@@ -385,6 +389,7 @@ export const SEGMENTS: Segment[] = [
   { id: "pick", scenes: ["pick"], joined: true },
   { id: "direct", scenes: ["opener-direct"] },
   ...INDUSTRIES.map((ind): Segment => ({ id: ind, scenes: walk(ind).map((p) => p.id) })),
+  { id: "recap", scenes: ["recap"] },
   { id: "finale", scenes: ["plan", "close"] },
   { id: "send", scenes: ["send"] },
 ];

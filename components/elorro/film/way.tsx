@@ -28,6 +28,11 @@ import { cn } from "@/lib/utils";
  * Reduced motion: no mist, no dust, no swing or push: the intro is simply
  * there (as the home page's is), then fades to the door, then the welcome
  * and the line under the door fade in; the tap goes straight to the film.
+ *
+ * The mist's and the dust's canvases are on the page only while they're
+ * needed: each goes once its run is over (or straight away, if it won't
+ * run), so nothing of either can be left over the door. (A run stopped
+ * early, by the door opening, empties its canvas.)
  */
 
 /** The intro's hold, as the home page's (intro.tsx's HOLD_END), then the door, then the welcome, in ms from the start. */
@@ -71,6 +76,9 @@ export function FilmWay({ stage, onOpen }: { stage: "in" | "door" | "through"; o
   const dustCanvas = useRef<HTMLCanvasElement>(null);
   const door = useRef<HTMLButtonElement>(null);
   const opened = useRef(false);
+  /** The mist's canvas and the dust's, until each has run. */
+  const [misting, setMisting] = useState(stage === "in");
+  const [dusting, setDusting] = useState(stage === "in");
   /** The door, opened: once. (Should opening fail, it isn't counted: the next click tries again.) */
   const open = useCallback(() => {
     if (opened.current) return;
@@ -138,6 +146,7 @@ export function FilmWay({ stage, onOpen }: { stage: "in" | "door" | "through"; o
       placeLogo(el);
       if (still) {
         fadeOut(".elo-intro-rule, .elo-intro-def", 600);
+        setMisting(false);
         setPhase("mist");
         return;
       }
@@ -145,12 +154,20 @@ export function FilmWay({ stage, onOpen }: { stage: "in" | "door" | "through"; o
       const def = el.querySelector<HTMLElement>(".elo-intro-def");
       const cut = el.querySelector<HTMLElement>(".elo-intro-cut");
       fadeOut(".elo-intro-rule", 700);
-      if (def && cut && canvas.current) runs.push(mist(def, canvas.current, cut));
+      if (def && cut && canvas.current) {
+        const run = mist(def, canvas.current, cut);
+        runs.push(run);
+        run.done.then(() => setMisting(false));
+      } else setMisting(false);
       setPhase("mist");
     });
     later(at.door, () => setPhase("door"));
     later(at.welcome, () => {
-      if (!still && welcome.current && dustCanvas.current) runs.push(dust(welcome.current, dustCanvas.current));
+      if (!still && welcome.current && dustCanvas.current) {
+        const run = dust(welcome.current, dustCanvas.current);
+        runs.push(run);
+        run.done.then(() => setDusting(false));
+      } else setDusting(false);
       setPhase("welcome");
     });
     return () => {
@@ -248,8 +265,8 @@ export function FilmWay({ stage, onOpen }: { stage: "in" | "door" | "through"; o
           </button>
         </div>
       </div>
-      <canvas ref={canvas} className="way-mist" aria-hidden="true" />
-      <canvas ref={dustCanvas} className="way-mist" aria-hidden="true" />
+      {misting && !back && <canvas ref={canvas} className="way-mist" aria-hidden="true" />}
+      {dusting && !back && <canvas ref={dustCanvas} className="way-mist" aria-hidden="true" />}
     </div>
   );
 }

@@ -12,6 +12,13 @@
  * pixels of ink is a mote. Kept light for a phone: a few thousand motes at
  * most, squares on one canvas, drawn in a handful of passes by brightness;
  * no blur, no glow. Restrained: slow, smooth, no sparkle.
+ *
+ * Whatever the page does meanwhile, it ends with nothing left on the canvas:
+ * the whole canvas is emptied every frame (not just the window's size of it,
+ * which left a block of trails beside the door when the window narrowed
+ * mid-mist); it's set to the window's new size, the dust moving with the
+ * words, whenever the window changes (a resize, a phone turned); and it ends
+ * by the clock, not only by its frames, which a hidden page doesn't get.
  */
 
 type Mote = { x: number; y: number; t0: number; life: number; vx: number; vy: number; ay: number; sway: number; freq: number; phase: number; size: number; tone: number };
@@ -88,12 +95,59 @@ function sample(el: HTMLElement, ink: HTMLElement, rand: () => number) {
   return { box, W, H, points };
 }
 
-/** The canvas over the whole screen, at the screen's resolution (to 2×). */
+/**
+ * The canvas over the whole screen, at the screen's resolution (to 2×), its
+ * units CSS pixels; true if it had to be set to a new size (which empties it).
+ */
 function fit(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D) {
   const dpr = Math.min(devicePixelRatio || 1, 2);
-  canvas.width = Math.round(innerWidth * dpr);
-  canvas.height = Math.round(innerHeight * dpr);
+  const w = Math.round(innerWidth * dpr);
+  const h = Math.round(innerHeight * dpr);
+  const resized = canvas.width !== w || canvas.height !== h;
+  if (resized) {
+    canvas.width = w;
+    canvas.height = h;
+  }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return resized;
+}
+
+/** All of the canvas emptied, whatever size it was set at. */
+function clear(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D) {
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.restore();
+}
+
+/**
+ * A run's end, once: by its last frame, by `stop()`, or by the clock
+ * (`latest`, in seconds, should its frames stop coming, as on a hidden
+ * page). The canvas is emptied, `last()` puts the words as they end, and
+ * `resolve()` is called unless it was stopped.
+ */
+function ending(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D | null, latest: number, last: () => void, resolve: () => void) {
+  let raf = 0;
+  let over = false;
+  const end = (stopped: boolean) => {
+    if (over) return;
+    over = true;
+    cancelAnimationFrame(raf);
+    clearTimeout(timer);
+    if (ctx) clear(canvas, ctx);
+    last();
+    if (!stopped) resolve();
+  };
+  const timer = window.setTimeout(() => end(false), latest * 1000);
+  return {
+    next(frame: FrameRequestCallback) {
+      if (!over) raf = requestAnimationFrame(frame);
+    },
+    get over() {
+      return over;
+    },
+    end,
+  };
 }
 
 /**
@@ -103,17 +157,18 @@ function fit(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D) {
  * last mote has gone; `stop()` ends it at once.
  */
 export function mist(el: HTMLElement, canvas: HTMLCanvasElement, ink: HTMLElement = el) {
-  let raf = 0;
-  let stopped = false;
+  let run: ReturnType<typeof ending> | null = null;
   const done = new Promise<void>((resolve) => {
     const rand = seeded(7);
     const { box, W, points } = sample(el, ink, rand);
     const ctx = canvas.getContext("2d");
+    // Gone, words and dust, at the latest a little after the last mote would have.
+    run = ending(canvas, ctx, SWEEP + 0.1 + LONGEST + 0.4, () => el.style.setProperty("--wipe", "100000px"), resolve);
     if (!points || !ctx) {
-      el.style.setProperty("--wipe", `${W + 2 * SOFT}px`);
-      resolve();
+      run.end(false);
       return;
     }
+    const r = run;
     const motes: Mote[] = [];
     for (const [jx, jy] of points) {
       motes.push({
@@ -133,15 +188,24 @@ export function mist(el: HTMLElement, canvas: HTMLCanvasElement, ink: HTMLElemen
       });
     }
     fit(canvas, ctx);
+    clear(canvas, ctx);
     const start = performance.now();
+    // How far the words have moved since they were sampled (a new window size).
+    let ox = 0;
+    let oy = 0;
     // The motes in passes of a like brightness and tone: few state changes a frame.
     const LEVELS = 6;
     const passes: number[][] = Array.from({ length: LEVELS * TONES.length }, () => []);
     const frame = (now: number) => {
-      if (stopped) return;
+      if (r.over) return;
       const t = (now - start) / 1000;
+      if (fit(canvas, ctx)) {
+        const b = el.getBoundingClientRect();
+        ox = b.left - box.left;
+        oy = b.top - box.top;
+      }
       el.style.setProperty("--wipe", `${(t / SWEEP) * (W + 2 * SOFT) - SOFT}px`);
-      ctx.clearRect(0, 0, innerWidth, innerHeight);
+      clear(canvas, ctx);
       for (const p of passes) p.length = 0;
       let alive = false;
       for (let i = 0; i < motes.length; i++) {
@@ -166,26 +230,23 @@ export function mist(el: HTMLElement, canvas: HTMLCanvasElement, ink: HTMLElemen
           for (const i of list) {
             const m = motes[i];
             const age = t - m.t0;
-            const x = m.x + m.vx * age + Math.sin(m.phase + age * m.freq * Math.PI * 2) * m.sway * Math.min(1, age);
-            const y = m.y + m.vy * age + 0.5 * m.ay * age * age;
+            const x = ox + m.x + m.vx * age + Math.sin(m.phase + age * m.freq * Math.PI * 2) * m.sway * Math.min(1, age);
+            const y = oy + m.y + m.vy * age + 0.5 * m.ay * age * age;
             ctx.fillRect(x, y, m.size, m.size);
           }
         }
       }
       ctx.globalAlpha = 1;
-      if (alive || t < SWEEP) raf = requestAnimationFrame(frame);
-      else {
-        ctx.clearRect(0, 0, innerWidth, innerHeight);
-        resolve();
-      }
+      if (alive || t < SWEEP) r.next(frame);
+      else r.end(false);
     };
-    raf = requestAnimationFrame(frame);
+    r.next(frame);
   });
   return {
     done,
+    /** Ended at once: the canvas emptied, the words gone. */
     stop() {
-      stopped = true;
-      cancelAnimationFrame(raf);
+      run?.end(true);
     },
   };
 }
@@ -210,16 +271,15 @@ const AFTERGLOW = 0.55;
  * Resolves once the words are whole; `stop()` ends it at once.
  */
 export function dust(el: HTMLElement, canvas: HTMLCanvasElement) {
-  let raf = 0;
-  let stopped = false;
+  let run: ReturnType<typeof ending> | null = null;
   const whole = () => el.style.setProperty("--wipe", "100000px");
   const done = new Promise<void>((resolve) => {
     const rand = seeded(11);
     const { box, W, points } = sample(el, el, rand);
     const ctx = canvas.getContext("2d");
     if (!points || !ctx) {
-      whole();
-      resolve();
+      run = ending(canvas, ctx, 0, whole, resolve);
+      run.end(false);
       return;
     }
     const specks: Speck[] = points.map(([jx, jy]) => {
@@ -241,22 +301,32 @@ export function dust(el: HTMLElement, canvas: HTMLCanvasElement) {
       };
     });
     const last = specks.reduce((t, s) => Math.max(t, s.land), 0) + AFTERGLOW;
+    // Whole, at the latest a little after the last mote would have landed.
+    const r = (run = ending(canvas, ctx, last + 0.4, whole, resolve));
     fit(canvas, ctx);
+    clear(canvas, ctx);
     const start = performance.now();
+    let ox = 0;
+    let oy = 0;
     const LEVELS = 6;
     const passes: number[][] = Array.from({ length: LEVELS * TONES.length }, () => []);
     /** Where a mote is, `a` seconds before it lands (eased, so it slows as it settles). */
     const at = (s: Speck, a: number) => {
       const u = Math.min(1, a / s.flight);
       const e = s.flight * u * u * (1.6 - 0.6 * u);
-      return [s.x + s.vx * e + Math.sin(s.phase + e * s.freq * Math.PI * 2) * s.sway * Math.min(1, e), s.y + s.vy * e + 0.5 * s.ay * e * e];
+      return [ox + s.x + s.vx * e + Math.sin(s.phase + e * s.freq * Math.PI * 2) * s.sway * Math.min(1, e), oy + s.y + s.vy * e + 0.5 * s.ay * e * e];
     };
     const frame = (now: number) => {
-      if (stopped) return;
+      if (r.over) return;
       const t = (now - start) / 1000;
+      if (fit(canvas, ctx)) {
+        const b = el.getBoundingClientRect();
+        ox = b.left - box.left;
+        oy = b.top - box.top;
+      }
       // The words show through just behind the landing.
       el.style.setProperty("--wipe", `${((t - SETTLE_FROM - 0.12) / SETTLE) * (W + 2 * SOFT) - SOFT}px`);
-      ctx.clearRect(0, 0, innerWidth, innerHeight);
+      clear(canvas, ctx);
       for (const p of passes) p.length = 0;
       for (let i = 0; i < specks.length; i++) {
         const s = specks[i];
@@ -280,21 +350,17 @@ export function dust(el: HTMLElement, canvas: HTMLCanvasElement) {
         }
       }
       ctx.globalAlpha = 1;
-      if (t < last) raf = requestAnimationFrame(frame);
-      else {
-        ctx.clearRect(0, 0, innerWidth, innerHeight);
-        whole();
-        resolve();
-      }
+      if (t < last) r.next(frame);
+      else r.end(false);
     };
-    raf = requestAnimationFrame(frame);
+    r.next(frame);
   });
   return {
     done,
+    /** Ended at once: the canvas emptied, the words whole. */
     stop() {
-      stopped = true;
-      cancelAnimationFrame(raf);
-      whole();
+      if (run) run.end(true);
+      else whole();
     },
   };
 }
