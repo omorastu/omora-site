@@ -685,7 +685,7 @@
 .film-end {
   position: absolute;
   left: 50%;
-  top: 73%;
+  top: 74%;
   display: flex;
   align-items: center;
   gap: var(--fr);
@@ -693,6 +693,10 @@
 }
 @media (max-width: 767px) {
   .film-end { flex-direction: column; gap: calc(.625 * var(--fr)); }
+}
+/* A phone upright: clear under "Built and looked after by the two of them" (scenes.tsx, Close; the same query as TALL). */
+@media (max-width: 767px) and (max-aspect-ratio: 3/4) {
+  .film-end { top: 76.5%; }
 }
 .film-book {
   display: inline-flex;
@@ -900,9 +904,13 @@
 .film-card-seen path { fill: none; stroke: var(--ink); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .film-card.is-seen { border-color: rgb(217 182 106 / .55); }
 .film-card:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 3px; }
+/* Nothing marks a card as the picker comes up: the focus lands on its heading (no ring: it's only to be read from), and
+   a card lights under the pointer only once the pointer has moved (film.tsx, is-pointing), not because the door was
+   clicked where a card then appears. A keyboard's Tab still rings each card in turn. */
+.film-choice-h:focus { outline: none; }
 @media (hover: hover) {
-  .film-card:hover { transform: translate3d(0, -4px, 0); border-color: rgb(217 182 106 / .7); box-shadow: 0 calc(1.25 * var(--fr)) calc(3 * var(--fr)) rgb(0 0 0 / .5), 0 0 calc(2 * var(--fr)) rgb(190 150 69 / .22); }
-  .film-card:hover .film-card-look img { transform: scale(1.04); }
+  .film-choice.is-pointing .film-card:hover { transform: translate3d(0, -4px, 0); border-color: rgb(217 182 106 / .7); box-shadow: 0 calc(1.25 * var(--fr)) calc(3 * var(--fr)) rgb(0 0 0 / .5), 0 0 calc(2 * var(--fr)) rgb(190 150 69 / .22); }
+  .film-choice.is-pointing .film-card:hover .film-card-look img { transform: scale(1.04); }
 }
 /* Nothing done for a while: one gentle pulse of gold through the cards, in turn. */
 .film-card.is-nudge { animation: choice-nudge 1.4s ease-in-out both; }
@@ -1040,6 +1048,7 @@
   /* The look back and the chapter list, the same. */
   .film-recap-h, .film-recap-card, .film-recap-next { animation-name: choice-fade !important; animation-duration: .5s !important; }
   .film-chapters--side { animation: chapters-fade .5s ease both; animation-duration: .5s !important; }
+  .film-sheet-panel { animation: chapters-fade .3s ease both; animation-duration: .3s !important; }
   @keyframes chapters-fade { from { opacity: 0; } }
   .film-recap-card:hover { transform: none; }
   .film-note { animation-name: choice-fade !important; animation-duration: .7s !important; }
@@ -1098,6 +1107,16 @@
 }
 @media (max-height: 560px) and (min-aspect-ratio: 1/1) {
   .film-choice { inset-block-start: 44px; padding: 4px 14px 14px; }
+}
+/* A phone upright: the whole block (the question, the cards, "Don't see yours?", Book a call) in the middle of the
+   screen, the top bar where it is. Its free room goes half above it, half below; below it, first, as much as the top bar
+   takes above (less the panel's own padding, 2px over and 22px under), so it's the screen it's centred on, not just the
+   room under the bar. With too little room that gives way first; taller than the screen, it starts at the top and
+   scrolls, as before, nothing cut (auto margins never push it up past the top). */
+@media (max-width: 767px) and (orientation: portrait) {
+  .film-choice > :first-child { margin-top: auto; }
+  .film-choice > :last-child { margin-bottom: auto; }
+  .film-choice::after { content: ""; flex: 0 1 calc(36px + env(safe-area-inset-top)); }
 }
 
 /* The /film page's one button: back to the door, once the film and the way in are put away (after booking a call). */
@@ -1340,6 +1359,48 @@
 .film-chapters--menu .film-chapter:is(.is-ahead, .is-skipped) { color: rgb(244 241 234 / .62); }
 /* (After the states: on the menu's gold, dark.) */
 .film-chapters--menu .film-chapter:is(:hover, :focus-visible) { color: #21170C; }
+
+/* On a phone (round 12.3): the same list, behind the top bar's "Chapters", in a sheet up from the bottom over a shade
+   (a tap on the shade, or the ✕, puts it away; a chapter tapped puts it away and plays). The same marks, rows big
+   enough to tap, and what they said to each beside it (as on the look back): Yes, No, Playing, Not watched. */
+.film-sheet { position: absolute; inset: 0; z-index: 10; display: flex; flex-direction: column; justify-content: flex-end; }
+.film-sheet-shade { position: absolute; inset: 0; background: rgb(8 6 4 / .6); animation: sheet-shade .25s ease both; }
+.film-sheet-panel {
+  position: relative;
+  max-height: calc(100% - 16px - env(safe-area-inset-top));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: 4px 10px calc(12px + env(safe-area-inset-bottom));
+  border: 1px solid rgb(221 187 115 / .4);
+  border-bottom: 0;
+  border-radius: 16px 16px 0 0;
+  background: #1e1913;
+  box-shadow: 0 -14px 36px rgb(0 0 0 / .55);
+  animation: sheet-up .32s var(--film-ease) both;
+}
+.film-sheet-panel:focus { outline: none; }
+.film-sheet-head { display: flex; align-items: center; justify-content: space-between; padding-left: 10px; }
+.film-sheet-h { margin: 0; color: #DDBB73; font-size: 12px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; }
+.film-sheet-close { margin-right: -4px; }
+.film-chapters--sheet .film-chapters-list { gap: 2px; }
+.film-chapters--sheet .film-chapter { gap: 14px; min-height: 52px; padding: 8px 10px; border-radius: 8px; color: rgb(244 241 234 / .86); font-size: 17px; }
+.film-chapters--sheet .film-chapter.is-playing { color: #EDCF8E; background: rgb(190 150 69 / .1); }
+.film-chapters--sheet .film-chapter:is(.is-ahead, .is-skipped) { color: rgb(244 241 234 / .66); }
+.film-chapters--sheet .film-chapter-mark { width: 22px; height: 22px; }
+.film-chapters--sheet .film-chapter:active { background: rgb(244 241 234 / .08); }
+.film-chapter-said { margin-left: auto; padding-left: 12px; color: rgb(244 241 234 / .62); font-size: 14px; font-weight: 500; white-space: nowrap; }
+.film-chapter-said.is-yes { color: #E6C580; }
+.film-chapter.is-playing .film-chapter-said { color: #EDCF8E; }
+@keyframes sheet-up { from { transform: translate3d(0, 100%, 0); } }
+@keyframes sheet-shade { from { opacity: 0; } }
+/* A phone on its side: the sheet narrower, in the middle, the shade either side of it to tap; rows a little shorter, so
+   all seven fit the screen's height. */
+@media (max-height: 560px) and (min-aspect-ratio: 1/1) {
+  .film-sheet { align-items: center; }
+  .film-sheet-panel { width: min(440px, 100%); }
+  .film-chapters--sheet .film-chapter { min-height: 44px; padding-block: 4px; }
+}
 
 /* ---------- the look back: all seven, after the last ----------
    Over the film, stopped (its last scene gone): the line, the seven as

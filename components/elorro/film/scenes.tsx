@@ -1510,8 +1510,10 @@ function ToolDemo(p: ArtProps): SceneArt {
 function ClinicalTools(p: ArtProps): SceneArt {
   const { tall } = p;
   const b = beats(p.d);
-  // The consult-notes window, its title bar, and its body, where the gold sketch turns into the real thing.
-  const T = tall ? { win: [40, 190, 920, 850] as Box, bar: 70, title: 122, size: 92, rec: 236 } : { win: [70, 210, 860, 600] as Box, bar: 74, title: 150, size: 88, rec: 210 };
+  // The consult-notes window, its title bar, and its body, where the gold sketch turns into the real thing. (Wide, the
+  // title a little lower and smaller since round 12.3, between the top bar and the window: the camera's push lifts it as
+  // the scene plays, and at 1024–1280 wide its letters reached the top bar's row, by "Change business".)
+  const T = tall ? { win: [40, 190, 920, 850] as Box, bar: 70, title: 122, size: 92, rec: 236 } : { win: [70, 210, 860, 600] as Box, bar: 74, title: 160, size: 84, rec: 210 };
   const [wx, wy, ww, wh] = T.win;
   const body: Box = [wx + 2, wy + T.bar + 2, ww - 4, wh - T.bar - 4];
   const waveY = tall ? 470 : 420;
@@ -1911,8 +1913,12 @@ function Close(p: ArtProps): SceneArt {
   const { tall } = p;
   const b = beats(CLOSE_D);
   // The gold line sits clear below "A & J", the J's tail included: half way between it and "One plan." (measured in
-  // Chrome at eight sizes from 360 to 1440 wide; both scale with the set, so it holds at every size).
-  const ry = tall ? 547 : 492;
+  // Chrome at eight sizes from 360 to 1440 wide; both scale with the set, so it holds at every size). On a phone upright
+  // (round 12.3) the four are spread further apart, so nothing touches: "A & J" higher, about 5% of the set's height
+  // either side of the gold line (to the J's tail, and to the top of "One plan."), 3% from the tail of its "p" to the line
+  // under it, and the buttons 5% under that (film.css, .film-end). Wide, the line under and the buttons 1% lower, so the
+  // "p" is clear of it there too.
+  const ry = tall ? 508 : 492;
   const rx = tall ? 240 : 200;
   return {
     far: (
@@ -1922,17 +1928,17 @@ function Close(p: ArtProps): SceneArt {
     ),
     mid: (
       <>
-        <Word x={50} y={tall ? 32.5 : 33} size={tall ? 0.27 : 0.22} tone="paper" rise={0.2} shine={0.9} D={CLOSE_D}>
+        <Word x={50} y={tall ? 27 : 33} size={tall ? 0.27 : 0.22} tone="paper" rise={0.2} shine={0.9} D={CLOSE_D}>
           A <span className="film-amp">&amp;</span> J
         </Word>
         <Art tall={tall}>
           <Gold d={`M 500 ${ry} H ${500 - rx}`} fx={b("draw", 0.9, { len: 1.4 })} />
           <Gold d={`M 500 ${ry} H ${500 + rx}`} fx={b("draw", 0.9, { len: 1.4 })} />
         </Art>
-        <Word x={50} y={tall ? 58.5 : 58} size={tall ? 0.14 : 0.115} rise={1.1} shine={2} D={CLOSE_D}>
+        <Word x={50} y={tall ? 56.6 : 58} size={tall ? 0.14 : 0.115} rise={1.1} shine={2} D={CLOSE_D}>
           One plan.
         </Word>
-        <Word x={50} y={tall ? 67.5 : 67} size={tall ? 0.042 : 0.04} tone="note" rise={3.7} D={CLOSE_D}>
+        <Word x={50} y={tall ? 68.5 : 68} size={tall ? 0.042 : 0.04} tone="note" rise={3.7} D={CLOSE_D}>
           Built and looked after by the two of them
         </Word>
       </>

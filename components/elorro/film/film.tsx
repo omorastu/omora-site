@@ -185,17 +185,18 @@ const RECAP_HOLD = +(RECAP.start + (RECAP.scene.lines[RECAP.scene.lines.length -
 /** A chapter in the list: playing, watched (its question answered), ahead, or jumped over (not watched). */
 type ChapterState = "playing" | "watched" | "ahead" | "skipped";
 const CHAPTER_SAYS: Record<ChapterState, string> = { playing: "playing", watched: "watched", ahead: "ahead", skipped: "not watched" };
-/** A phone: no chapter list yet. */
+/** A phone: the chapter list as a sheet. */
 const PHONE = "(max-width: 767px), (max-height: 560px) and (min-aspect-ratio: 1/1)";
 /**
  * The chapter list beside the set ("side") where there's room for it clear of
  * the scenes (the set as wide as the screen's short side, at most 1.06 times
  * that in the camera's push, and 1% off centre), or else behind a button in
- * the top bar ("menu"); a phone gets neither ("none").
+ * the top bar ("menu"); on a phone, behind the same button, in a sheet up from
+ * the bottom ("sheet", round 12.3). ("none": before there's a screen to measure.)
  */
 const CHAPTERS_ROOM = 190;
-function chapterRoom(): "side" | "menu" | "none" {
-  if (window.matchMedia(PHONE).matches) return "none";
+function chapterRoom(): "side" | "menu" | "sheet" | "none" {
+  if (window.matchMedia(PHONE).matches) return "sheet";
   const w = window.innerWidth;
   const set = Math.min(1.18 * w, window.innerHeight) * 1.08;
   return (w - set) / 2 >= CHAPTERS_ROOM ? "side" : "menu";
@@ -746,6 +747,18 @@ function Film({
   const rewatch = useRef<number | null>(null);
   const room = useChapterRoom();
   const [chaptersOpen, setChaptersOpen] = useState(false);
+  /** The top bar's "Chapters", and on a phone the sheet it opens. */
+  const chaptersButton = useRef<HTMLButtonElement>(null);
+  const sheet = useRef<HTMLElement>(null);
+  /** The sheet put away; put away from a key, the focus back on "Chapters" (not after a tap: an iPhone would ring it). */
+  const closeSheet = useCallback((byKey: boolean) => {
+    setChaptersOpen(false);
+    if (byKey) chaptersButton.current?.focus({ preventScroll: true });
+  }, []);
+  // The sheet up: the focus on it, so a screen reader is in it (no ring: it's the list in it that's for pressing).
+  useEffect(() => {
+    if (chaptersOpen && room === "sheet") sheet.current?.focus({ preventScroll: true });
+  }, [chaptersOpen, room]);
   const recapNext = useRef<HTMLButtonElement>(null);
   /** The part of the film playing. */
   const [part, setPart] = useState<SegmentId>(() => segOf(at).id);
@@ -1431,18 +1444,54 @@ function Film({
     clock.current?.align();
   }, [near, tall, ind, cutAt]);
 
+  // Each scene's label read whole: one longer than the top bar has room for (on a phone, Clinical Scribe's, "Clinical
+  // Scribe · Recreated screens · Demo data", cut short at "Demo d…" before round 12.3) has its letters set closer, just
+  // as much as it needs; the rest keep their spacing. Again as the screen changes size, and once the fonts are in.
+  useLayoutEffect(() => {
+    const host = root.current;
+    if (!host) return;
+    const fit = () => {
+      for (const l of host.querySelectorAll<HTMLElement>(".film-label")) {
+        l.style.letterSpacing = "";
+        const over = l.scrollWidth - l.clientWidth;
+        if (over <= 0) continue;
+        const spacing = parseFloat(getComputedStyle(l).letterSpacing) || 0;
+        l.style.letterSpacing = `${Math.max(0, spacing - (over + 2) / Math.max(1, l.textContent?.length ?? 1)).toFixed(2)}px`;
+      }
+    };
+    fit();
+    let live = true;
+    void document.fonts?.ready.then(() => live && fit());
+    window.addEventListener("resize", fit);
+    return () => {
+      live = false;
+      window.removeEventListener("resize", fit);
+    };
+  }, [near, tall]);
+
   useEffect(() => {
     if (ended) book.current?.focus({ preventScroll: true });
   }, [ended]);
 
-  // On the picker: each walkthrough's start fetched ahead; the focus on the first card; the cards pulse once if nothing's done for a while.
+  // On the picker: each walkthrough's start fetched ahead; the focus on its heading (so a screen reader starts there, and
+  // no card looks chosen: round 12.3, it was on the first card, whose keyboard ring an iPhone showed); a card lit under
+  // the pointer only once it really moves; the cards pulse once if nothing's done for a while.
   const cards = useRef<Record<string, HTMLButtonElement | null>>({});
+  const choiceHead = useRef<HTMLHeadingElement>(null);
   const [nudge, setNudge] = useState(false);
+  const [pointing, setPointing] = useState(false);
   useEffect(() => {
     if (!screen) return;
     if (HAS_VOICE) for (const i of INDUSTRIES) warmFrom(SEG[i].start, 4);
-    if (!review) cards.current[PICKER[0]]?.focus({ preventScroll: true });
+    if (!review) choiceHead.current?.focus({ preventScroll: true });
     const host = root.current;
+    // (A pointer left where the door was clicked, under a card as the picker comes up, isn't pointing at it yet: only a move is.)
+    const moved = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse" || (!e.movementX && !e.movementY)) return;
+      setPointing(true);
+      host?.removeEventListener("pointermove", moved);
+    };
+    host?.addEventListener("pointermove", moved);
     let off = 0;
     let wait = 0;
     const idle = () => {
@@ -1459,6 +1508,8 @@ function Film({
       clearTimeout(wait);
       clearTimeout(off);
       setNudge(false);
+      setPointing(false);
+      host?.removeEventListener("pointermove", moved);
       for (const type of ["pointermove", "pointerdown", "keydown"]) host?.removeEventListener(type, idle);
     };
   }, [screen, review]);
@@ -1616,17 +1667,27 @@ function Film({
     const el = root.current;
     if (!el) return;
     const onKey = (e: KeyboardEvent) => {
+      // (The chapters' sheet up, on a phone: Escape puts it away, and Tab stays in it.)
+      const up = el.querySelector<HTMLElement>(".film-sheet-panel");
       if (e.key === "Escape") {
         e.preventDefault();
-        onLeave();
+        if (up) closeSheet(true);
+        else onLeave();
         return;
       }
       if (e.key === "Tab") {
         // (What the browser's own Tab would stop at: not a field kept out of it, as the note's trap for bots is, nor a disabled button.)
-        const stops = [...el.querySelectorAll<HTMLElement>("button, a[href], input, textarea")].filter(
+        const stops = [...(up ?? el).querySelectorAll<HTMLElement>("button, a[href], input, textarea")].filter(
           (n) => n.tabIndex >= 0 && !n.matches(":disabled") && getComputedStyle(n).visibility !== "hidden"
         );
-        const i = stops.indexOf(document.activeElement as HTMLElement);
+        const at = document.activeElement;
+        let i = stops.indexOf(at as HTMLElement);
+        // (On something not a stop itself, as the picker's heading the focus lands on: from where it is, as the browser's own
+        // Tab would go, so on into the cards under it. Before the first stop after it, so the step below lands on that one.)
+        if (i < 0 && at && el.contains(at)) {
+          const after = stops.findIndex((n) => at.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING);
+          i = after < 0 ? stops.length - (e.shiftKey ? 0 : 1) : after - (e.shiftKey ? 0 : 1);
+        }
         const next = e.shiftKey ? (i <= 0 ? stops.length - 1 : i - 1) : i >= stops.length - 1 ? 0 : i + 1;
         e.preventDefault();
         stops[next]?.focus();
@@ -1634,11 +1695,11 @@ function Film({
       }
       // A button's own Space still presses it; a field takes every key it's typed.
       const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
-      if (SCROLL_KEYS.has(e.key) && !typing && !(e.key === " " && e.target instanceof HTMLButtonElement) && !(e.target instanceof Element && e.target.closest(".film-choice, .film-note, .film-recap")))
+      if (SCROLL_KEYS.has(e.key) && !typing && !(e.key === " " && e.target instanceof HTMLButtonElement) && !(e.target instanceof Element && e.target.closest(".film-choice, .film-note, .film-recap, .film-sheet-panel")))
         e.preventDefault();
     };
     const still = (e: Event) => {
-      if (e.target instanceof Element && e.target.closest(".film-choice, .film-note, .film-recap")) return;
+      if (e.target instanceof Element && e.target.closest(".film-choice, .film-note, .film-recap, .film-sheet-panel")) return;
       if (!(e instanceof TouchEvent) || e.touches.length < 2) e.preventDefault();
     };
     document.addEventListener("keydown", onKey, true);
@@ -1649,7 +1710,7 @@ function Film({
       el.removeEventListener("wheel", still);
       el.removeEventListener("touchmove", still);
     };
-  }, [onLeave]);
+  }, [onLeave, closeSheet]);
 
   const toggleSound = () => {
     onSound(muted);
@@ -1665,16 +1726,19 @@ function Film({
     if (answers[s] !== undefined) return "watched";
     return chapter && SERVICES.indexOf(s) < SERVICES.indexOf(chapter) ? "skipped" : "ahead";
   };
-  const chapterList = (
+  /** The chapters, each with its mark; in the phone's sheet (`answered`), what they said to each beside it as well. */
+  const chapterList = (answered = false) => (
     <ol className="film-chapters-list">
       {SERVICES.map((s) => {
         const state = chapterState(s);
+        const a = answers[s];
+        const said = a === true ? "Yes" : a === false ? "No" : state === "playing" ? "Playing" : state === "skipped" ? "Not watched" : "";
         return (
           <li key={s}>
             <button
               type="button"
               className={cn("film-chapter", `is-${state}`)}
-              aria-label={`${CHAPTER[s]}, ${CHAPTER_SAYS[state]}`}
+              aria-label={`${CHAPTER[s]}, ${CHAPTER_SAYS[state]}${answered && a !== undefined ? `, you said ${a ? "yes" : "no"}` : ""}`}
               aria-current={state === "playing" ? "step" : undefined}
               onClick={() => jump(s)}
             >
@@ -1686,6 +1750,11 @@ function Film({
                 )}
               </span>
               <span className="film-chapter-name">{CHAPTER[s]}</span>
+              {answered && said && (
+                <span className={cn("film-chapter-said", a === true && "is-yes")} aria-hidden="true">
+                  {said}
+                </span>
+              )}
             </button>
           </li>
         );
@@ -1795,8 +1864,9 @@ function Film({
                 {way}
               </button>
             )}
-            {listing && room === "menu" && (
+            {listing && (room === "menu" || room === "sheet") && (
               <button
+                ref={chaptersButton}
                 type="button"
                 className="film-examples-button film-playback-trigger"
                 aria-expanded={chaptersOpen}
@@ -1837,7 +1907,7 @@ function Film({
           </div>
           {listing && room === "menu" && chaptersOpen && (
             <nav className="film-playback-menu film-chapters film-chapters--menu" aria-label="Chapters">
-              {chapterList}
+              {chapterList()}
             </nav>
           )}
           {playbackMenu && (
@@ -1894,13 +1964,33 @@ function Film({
           <p className="film-chapters-h" aria-hidden="true">
             Chapters
           </p>
-          {chapterList}
+          {chapterList()}
         </nav>
       )}
 
+      {/* On a phone: the chapters in a sheet up from the bottom, from the top bar's "Chapters"; a tap outside it, or its ✕, puts it away. */}
+      {listing && room === "sheet" && chaptersOpen && (
+        <div className="film-sheet">
+          <div className="film-sheet-shade" aria-hidden="true" onClick={() => closeSheet(false)} />
+          <nav ref={sheet} className="film-sheet-panel film-chapters film-chapters--sheet" aria-label="Chapters" tabIndex={-1}>
+            <div className="film-sheet-head">
+              <p className="film-sheet-h" aria-hidden="true">
+                Chapters
+              </p>
+              <button type="button" className="film-ctl film-sheet-close" aria-label="Close chapters" onClick={(e) => closeSheet(e.detail === 0)}>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+              </button>
+            </div>
+            {chapterList(true)}
+          </nav>
+        </div>
+      )}
+
       {screen === "pick" && (
-        <div className="film-choice" role="group" aria-labelledby="film-choice-h">
-          <h2 className="film-choice-h" id="film-choice-h">
+        <div className={cn("film-choice", pointing && "is-pointing")} role="group" aria-labelledby="film-choice-h">
+          <h2 ref={choiceHead} className="film-choice-h" id="film-choice-h" tabIndex={-1}>
             What kind of business do you run?
           </h2>
           <ul className="film-cards">
