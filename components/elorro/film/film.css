@@ -1685,9 +1685,14 @@
   -webkit-user-select: none;
 }
 .way *, .way *::before, .way *::after { box-sizing: border-box; }
-/* Before the way in is up (app/film/page.tsx, WAY_BOOT): the page dark from its first paint, as the home page's intro is. */
+/*
+ * Before the way in is up (app/film/page.tsx, WAY_BOOT): the page dark from its first paint, as the home page's intro is.
+ * At once, never eased in: under reduced motion, globals.css gives everything a near-instant transition, which would
+ * still leave the page showing for a frame.
+ */
 html.way-boot { background: #0C0A08; }
 html.way-boot body { visibility: hidden; }
+html.way-boot, html.way-boot body { transition: none !important; }
 /* The warm room the door stands in, once the intro has had its moment on the black. */
 .way::before {
   content: "";

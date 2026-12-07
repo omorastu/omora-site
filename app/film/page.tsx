@@ -45,27 +45,31 @@ export async function generateMetadata(_: unknown, parent: ResolvingMetadata): P
  * so the page under the way in never shows first. Only should that script
  * never get that far (it failed, or was blocked) does the cover go by
  * itself: a few seconds after everything has loaded, or at 30 seconds.
+ * It comes first in the page, ahead of the site's header, so no frame of
+ * the page can be drawn before the cover is on.
  */
 const WAY_BOOT = `(function(){var q=location.search;if(/[?&]at=/.test(q)&&!/[?&]play(=|&|$)/.test(q))return;var h=document.documentElement,off=function(){h.classList.remove("way-boot")};h.classList.add("way-boot");addEventListener("load",function(){setTimeout(off,4000)});setTimeout(off,30000)})();`;
 
 export default function FilmPage() {
   return (
-    <Page local={["#contact"]}>
+    <>
       <script dangerouslySetInnerHTML={{ __html: WAY_BOOT }} />
-      <header className="cs-head">
-        <div className="wrap">
-          <div className="cs-intro">
-            <p className="cs-eyebrow label">A short film</p>
-            <h1 className="cs-title">How we work.</h1>
-            <p className="cs-sub">
-              See how Ashan and Jordan can help your business with your website, photos and video, and the calls and
-              bookings that come in. About two minutes, with sound.
-            </p>
-            <FilmDoor label="Watch the film" />
+      <Page local={["#contact"]}>
+        <header className="cs-head">
+          <div className="wrap">
+            <div className="cs-intro">
+              <p className="cs-eyebrow label">A short film</p>
+              <h1 className="cs-title">How we work.</h1>
+              <p className="cs-sub">
+                See how Ashan and Jordan can help your business with your website, photos and video, and the calls and
+                bookings that come in. About two minutes, with sound.
+              </p>
+              <FilmDoor label="Watch the film" />
+            </div>
           </div>
-        </div>
-      </header>
-      <Contact source="elorro.com/film" />
-    </Page>
+        </header>
+        <Contact source="elorro.com/film" />
+      </Page>
+    </>
   );
 }
